@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import logging
 import math
 import os
@@ -685,7 +686,14 @@ def _read_metadata(path: Path) -> dict[tuple[int, str], dict[str, str]]:
         if missing:
             raise ValueError(f"{path.name}: missing column(s) {sorted(missing)}")
         for row in reader:
-            key = (int(row["DataSetNumber"]), row["SampleNumber"].strip())
+            try:
+                dataset = int(row["DataSetNumber"])
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"{path.name} line {reader.line_num}: DataSetNumber "
+                    f"{row['DataSetNumber']!r} is not an integer"
+                ) from None
+            key = (dataset, (row["SampleNumber"] or "").strip())
             if key in rows:
                 raise ValueError(f"{path.name}: sample {key} appears twice")
             rows[key] = row
@@ -903,7 +911,9 @@ class MadlibLoader(BaseLoader):
 
         metadata = _read_metadata(metadata_path)
         with open(spectra_path, newline="", encoding="utf-8-sig") as f:
-            header = next(csv.reader(f))
+            header = next(csv.reader(f), None)
+        if not header:
+            raise ValueError(f"{spectra_path.name}: empty file (no header row)")
         axis = _band_axis(header, spectra_path)
         n_columns = len(header)
         stdevs = _read_stdevs(spectra_path, n_columns)
@@ -1180,7 +1190,9 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
 
     A complete file is left alone. Otherwise the download goes to
     ``dest.part`` (resumed with an HTTP Range request when one exists) and is
-    renamed to ``dest`` only after its size and MD5 match.
+    renamed to ``dest`` only after its size and MD5 match. A download cut short
+    (a dropped connection, a timeout or a body shorter than the file) keeps its
+    ``.part`` file, so re-running resumes it.
 
     Args:
         source: The file to fetch.
@@ -1188,9 +1200,10 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
         timeout: Socket timeout in seconds.
 
     Raises:
-        RuntimeError: On an HTTP or network error, or when the downloaded
-            file's size or MD5 differs from the published one (the partial
-            file is deleted in that case).
+        RuntimeError: On an HTTP or network error, when the download stops
+            short (the partial file is kept for the next run), or when the
+            downloaded file is longer than published or its MD5 differs (the
+            partial file is deleted in those cases).
     """
     if _is_complete(dest, source):
         logger.info("Already downloaded: %s", dest.name)
@@ -1198,6 +1211,9 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
     part = dest.with_name(dest.name + ".part")
     offset = part.stat().st_size if part.is_file() else 0
     if offset >= source.size:
+        if offset == source.size and _file_md5(part) == source.md5:
+            os.replace(part, dest)  # finished earlier but never renamed
+            return
         part.unlink()
         offset = 0
     headers = {"User-Agent": "openspeclib"}
@@ -1228,7 +1244,17 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
         raise RuntimeError(f"{source.url}: HTTP {exc.code} {exc.reason}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"{source.url}: {exc.reason}") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        # A timeout or dropped connection mid-body: keep the .part to resume.
+        raise RuntimeError(
+            f"{source.name}: download interrupted ({type(exc).__name__}: {exc}); "
+            "re-run to resume"
+        ) from exc
     size = part.stat().st_size
+    if size < source.size:
+        raise RuntimeError(
+            f"{source.name}: download stopped at {size} of {source.size} bytes; re-run to resume"
+        )
     if size != source.size:
         part.unlink()
         raise RuntimeError(

@@ -1,6 +1,7 @@
 """Tests for the MADLib (MArine Debris hyperspectral reference Library) loader."""
 
 import hashlib
+import http.client
 import io
 import math
 import shutil
@@ -281,6 +282,19 @@ class TestMalformedInput:
         assert loader.stats[counter] == 1
         assert loader.fatal_error_count == 1
 
+    def test_empty_spectral_file(self, tmp_path):
+        src = _copy_fixture(tmp_path)
+        (src / madlib.SPECTRA_FILE).write_text("")
+        with pytest.raises(ValueError, match="empty file"):
+            list(MadlibLoader().load(src))
+
+    def test_non_integer_metadata_dataset_number(self, tmp_path):
+        src = _copy_fixture(tmp_path)
+        path = src / madlib.METADATA_FILE
+        path.write_text(path.read_text().replace("\n4,3,", "\nx,3,", 1))
+        with pytest.raises(ValueError, match=r"MADLibMetaData.csv line 3: DataSetNumber 'x'"):
+            list(MadlibLoader().load(src))
+
     def test_invalid_flag_fails_record(self, tmp_path):
         src = _copy_fixture(tmp_path)
         path = src / madlib.SPECTRA_FILE
@@ -302,6 +316,21 @@ class _FakeResponse(io.BytesIO):
 
     def __exit__(self, *exc) -> None:
         self.close()
+
+
+class _FailingResponse(_FakeResponse):
+    """Returns ``data`` in one chunk, then raises ``error`` on the next read."""
+
+    def __init__(self, data: bytes, error: Exception, status: int = 200) -> None:
+        super().__init__(data, status)
+        self._error = error
+        self._sent = False
+
+    def read(self, size: int = -1) -> bytes:
+        if self._sent:
+            raise self._error
+        self._sent = True
+        return super().read(size)
 
 
 def _source(data: bytes) -> SourceFile:
@@ -371,9 +400,72 @@ class TestDownload:
         assert not dest.exists()
         assert not (tmp_path / "file.csv.part").exists()
 
-    def test_truncated_download_fails(self, tmp_path, monkeypatch):
-        self._patch(monkeypatch, [_FakeResponse(self.DATA[:10])])
+    def test_truncated_download_keeps_part_and_resumes(self, tmp_path, monkeypatch):
+        # A body cut short (urllib returns it without an error) keeps the .part,
+        # and the next run resumes it with a Range request.
+        calls = self._patch(
+            monkeypatch,
+            [_FakeResponse(self.DATA[:10]), _FakeResponse(self.DATA[10:], status=206)],
+        )
+        dest = tmp_path / "file.csv"
+        with pytest.raises(RuntimeError, match="re-run to resume"):
+            download_file(_source(self.DATA), dest)
+        assert (tmp_path / "file.csv.part").read_bytes() == self.DATA[:10]
+        download_file(_source(self.DATA), dest)
+        assert calls[1]["Range"] == "bytes=10-"
+        assert dest.read_bytes() == self.DATA
+        assert not (tmp_path / "file.csv.part").exists()
+
+    def test_overlong_download_fails_and_cleans_up(self, tmp_path, monkeypatch):
+        self._patch(monkeypatch, [_FakeResponse(self.DATA + b"extra")])
         with pytest.raises(RuntimeError, match="expected"):
+            download_file(_source(self.DATA), tmp_path / "file.csv")
+        assert not (tmp_path / "file.csv.part").exists()
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            TimeoutError("timed out"),
+            ConnectionResetError(54, "Connection reset by peer"),
+            http.client.IncompleteRead(b"", 100),
+        ],
+    )
+    def test_interrupted_read_is_reported_and_resumable(self, tmp_path, monkeypatch, error):
+        self._patch(monkeypatch, [_FailingResponse(self.DATA[:1000], error)])
+        dest = tmp_path / "file.csv"
+        with pytest.raises(RuntimeError, match="interrupted.*re-run to resume"):
+            download_file(_source(self.DATA), dest)
+        assert (tmp_path / "file.csv.part").read_bytes() == self.DATA[:1000]
+        assert not dest.exists()
+
+    def test_connect_timeout_is_reported(self, tmp_path, monkeypatch):
+        self._patch(monkeypatch, [urllib.error.URLError(TimeoutError("timed out"))])
+        with pytest.raises(RuntimeError, match="timed out"):
+            download_file(_source(self.DATA), tmp_path / "file.csv")
+
+    def test_stale_part_after_416_restarts_once(self, tmp_path, monkeypatch):
+        error = urllib.error.HTTPError("https://data.4tu.nl/x", 416, "Range", {}, None)
+        calls = self._patch(monkeypatch, [error, _FakeResponse(self.DATA)])
+        (tmp_path / "file.csv.part").write_bytes(b"stale")
+        dest = tmp_path / "file.csv"
+        download_file(_source(self.DATA), dest)
+        assert calls[0]["Range"] == "bytes=5-"
+        assert "Range" not in calls[1]
+        assert dest.read_bytes() == self.DATA
+
+    def test_complete_part_is_renamed_without_refetching(self, tmp_path, monkeypatch):
+        calls = self._patch(monkeypatch, [])
+        (tmp_path / "file.csv.part").write_bytes(self.DATA)
+        dest = tmp_path / "file.csv"
+        download_file(_source(self.DATA), dest)
+        assert calls == []
+        assert dest.read_bytes() == self.DATA
+        assert not (tmp_path / "file.csv.part").exists()
+
+    def test_resume_with_md5_mismatch_cleans_up(self, tmp_path, monkeypatch):
+        self._patch(monkeypatch, [_FakeResponse(self.DATA[100:], status=206)])
+        (tmp_path / "file.csv.part").write_bytes(b"z" * 100)
+        with pytest.raises(RuntimeError, match="MD5"):
             download_file(_source(self.DATA), tmp_path / "file.csv")
         assert not (tmp_path / "file.csv.part").exists()
 
