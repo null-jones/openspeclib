@@ -5,11 +5,12 @@
  */
 import { getDuckDB } from '../duckdb';
 import { tableToColumns, tableToRows } from '../conformance/arrow-rows';
-import { CHECKSUMS_FILE, INDEX_FILE, MIGRATION_FILE, dataFileUrl } from '../../constants/urls';
+import { CHECKSUMS_FILE, INDEX_FILE, MIGRATION_FILE, dataFileUrl, onDataHost } from '../../constants/urls';
 import type { DataEngine } from './engine';
 import { loadSource, type LoadedSource } from './loader';
 import { parseMigrationCsv } from './migration';
 import { remoteFileResolver } from './remote';
+import { preloadFooters } from './spectra';
 
 let enginePromise: Promise<DataEngine> | null = null;
 
@@ -22,7 +23,7 @@ export function getDataEngine(): Promise<DataEngine> {
       return {
         rows: async (sql) => tableToRows(await conn.query(sql)),
         columns: async (sql) => tableToColumns(await conn.query(sql)),
-        readable: remoteFileResolver((name, bytes) => db.registerFileBuffer(name, bytes)),
+        readable: remoteFileResolver((name, bytes) => db.registerFileBuffer(name, bytes), fetch, onDataHost),
       } satisfies DataEngine;
     })().catch((e) => {
       enginePromise = null;
@@ -76,13 +77,17 @@ async function fetchRelease(): Promise<LoadedSource> {
   const [engine, db, bytes] = await Promise.all([getDataEngine(), getDuckDB(), bytesPromise]);
   const ref = `release/${INDEX_FILE}`;
   await db.registerFileBuffer(ref, bytes);
-  return loadSource(engine, {
+  const loaded = await loadSource(engine, {
     key: RELEASE_SOURCE_KEY,
     label: 'OpenSpecLib',
     kind: 'release',
     ref,
     resolveFile: (file) => resolveIndexFile(file, url),
   });
+  // While the user browses the list. Only on the data host: elsewhere a file
+  // may need downloading whole (see remote.ts), which waits for a click.
+  void preloadFooters(engine, Object.values(loaded.source.fileRefs).filter(onDataHost));
+  return loaded;
 }
 
 let migrationPromise: Promise<Map<string, string>> | null = null;

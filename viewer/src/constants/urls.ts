@@ -26,6 +26,15 @@ export function dataBaseUrl(value: string | undefined): string | null {
   return trimmed;
 }
 
+/**
+ * Whether `url` is on the configured data host. The deploy and publish
+ * workflows check that host serves Range reads (scripts/check_data_host.sh),
+ * so the viewer reads its files without checking again.
+ */
+export function onDataHost(url: string): boolean {
+  return DATA_BASE_URL !== null && url.startsWith(`${DATA_BASE_URL}/`);
+}
+
 /** Absolute URL of a release data file (DuckDB needs absolute URLs). */
 export function dataFileUrl(file: string): string {
   if (DATA_BASE_URL) return `${DATA_BASE_URL}/v${OPENSPECLIB_VERSION}/${encodeURIComponent(file)}`;

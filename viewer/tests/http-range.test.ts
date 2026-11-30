@@ -5,7 +5,7 @@
  * app) against a Range-capable server in a child process, and counts bytes.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import * as duckdb from '@duckdb/duckdb-wasm/blocking';
 import { tableToColumns, tableToRows } from '../src/lib/conformance/arrow-rows';
 import { DUCKDB_FILESYSTEM } from '../src/lib/duckdb';
-import { fetchSpectra } from '../src/lib/data/spectra';
+import { fetchSpectra, preloadFooters } from '../src/lib/data/spectra';
 import { remoteFileResolver } from '../src/lib/data/remote';
 import type { DataEngine } from '../src/lib/data/engine';
 import type { DataSource, SpectrumRecord } from '../src/lib/data/types';
@@ -138,6 +138,29 @@ describe.skipIf(!available)('HTTP Range reads', () => {
     const log = (await serverLog()).slice(before).filter((l) => l.method === 'GET');
     expect(log.every((l) => l.range !== null && l.status === 206)).toBe(true);
     expect(log.reduce((s, l) => s + l.bytes, 0)).toBeLessThan(3_000_000);
+  }, 120_000);
+
+  test('with the footer preloaded, a spectrum reads only its row group', async () => {
+    const url = `${base}/${FILE}?v=preload`;
+    const { engine, close } = await browserRuntimeDuckDB({ filesystem: DUCKDB_FILESYSTEM });
+    // As the app sets it up (src/lib/duckdb.ts): the footer cache needs these.
+    await engine.rows('SET enable_http_metadata_cache=true');
+    await engine.rows('SET enable_object_cache=true');
+    await preloadFooters(engine, [url]);
+    const before = (await serverLog()).length;
+    const source = { key: 'http', fileRefs: { [FILE]: url } } as unknown as DataSource;
+    const [spectrum] = await fetchSpectra(engine, [record], new Map([['http', source]]));
+    close();
+    expect(spectrum.values.length).toBeGreaterThan(100);
+    // The footer: its length is the 4 bytes before the closing PAR1.
+    const bytes = readFileSync(join(DATA, FILE));
+    const footerStart = bytes.length - 8 - bytes.readUInt32LE(bytes.length - 8);
+    const gets = (await serverLog()).slice(before).filter((l) => l.method === 'GET');
+    expect(gets.length).toBeGreaterThan(0);
+    for (const g of gets) {
+      const [start, end] = (g.range ?? '').replace('bytes=', '').split('-').map(Number);
+      expect(end ?? start).toBeLessThan(footerStart);
+    }
   }, 120_000);
 
   test('a host that gzips Range responses (GitHub Pages) breaks Range reads', async () => {

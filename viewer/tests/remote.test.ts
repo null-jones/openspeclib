@@ -74,6 +74,15 @@ describe('rangeReadsWork', () => {
 });
 
 describe('remoteFileResolver', () => {
+  test('a trusted data host passes through without requests', async () => {
+    const fetchFn = vi.fn();
+    const resolve = remoteFileResolver(vi.fn(), fetchFn, (url) => url.startsWith('https://data.example.org/'));
+    expect(await resolve('https://data.example.org/v1/a.parquet')).toBe('https://data.example.org/v1/a.parquet');
+    expect(fetchFn).not.toHaveBeenCalled();
+    await resolve(URL_A).catch(() => undefined);
+    expect(fetchFn).toHaveBeenCalled();
+  });
+
   test('local and registered refs pass through without requests', async () => {
     const fetchFn = vi.fn();
     const resolve = remoteFileResolver(vi.fn(), fetchFn);

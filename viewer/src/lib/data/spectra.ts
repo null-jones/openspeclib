@@ -43,6 +43,23 @@ function spectraSql(records: SpectrumRecord[], refs: string[]): string {
     .join('\nUNION ALL\n');
 }
 
+/**
+ * Read the footers of remote collection files ahead of the first spectrum,
+ * one file at a time, so DuckDB's metadata cache holds them. A first lookup
+ * in a file then reads only its row group: the footer alone costs several
+ * round trips (EcoSIS's is about 630 KiB). Failures are ignored; the lookup
+ * that needs the file reports them.
+ */
+export async function preloadFooters(engine: DataEngine, refs: string[]): Promise<void> {
+  for (const ref of new Set(refs)) {
+    try {
+      await engine.rows(`SELECT num_rows FROM parquet_file_metadata(${lit(ref)})`);
+    } catch {
+      // Reported by the spectrum lookup, if the file is ever needed.
+    }
+  }
+}
+
 /** Fetch the arrays for some records. Records whose row is missing are left out. */
 export async function fetchSpectra(
   engine: DataEngine,
