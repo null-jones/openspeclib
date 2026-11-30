@@ -1,0 +1,23 @@
+ENVI
+description = {
+  DLR spectral library}
+samples = 6
+lines = 6
+bands = 1
+header offset = 0
+file type = ENVI Spectral Library
+data type = 4
+interleave = bsq
+sensor type = Unknown
+byte order = 0
+reflectance scale factor = 1.0
+band names = { 0.455 Micrometers , 0.469 Micrometers , 1.329 Micrometers , 1.39 Micrometers , 2.086 Micrometers , 2.449 Micrometers }
+wavelength units = Micrometers
+lid = DLR
+wavelength scale factor = 1e-06
+EAGLE_LCC = { Sand/grit , Sand/grit , Conventional buildings , Conventional buildings , Water courses , Grasses/sedges/rushes/cereals }
+GENLIB_LCH_BuC_MG = { Mineral , Mineral , Ceramic , Ceramic , Water , Vegetation }
+GENLIB_LCH_BuC_AMT = { , , Clay ceramic , Clay ceramic , , }
+spectra names = { bsan   [0] , bsan   [1 , rtil   [0] , rtil   [1 , wriv   [0 , vlaw   [0 }
+wavelength = { 0.455 , 0.469 , 1.329 , 1.39 , 2.086 , 2.449 }
+fwhm = { 0.015 , 0.015 , 0.015 , 0.015 , 0.015 , 0.015 }

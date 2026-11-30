@@ -7,6 +7,7 @@ export const COLLECTION_SHORT_LABELS: Record<string, string> = {
   bishop: 'Bishop',
   ecosis: 'EcoSIS',
   ossl: 'OSSL',
+  dlr_german_urban: 'DLR urban',
 };
 
 /** Display name of a collection: a known short label, else the footer title, else the id. */
