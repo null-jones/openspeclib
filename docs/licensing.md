@@ -62,6 +62,7 @@ The SLUM Zenodo record ([doi:10.5281/zenodo.4263842](https://doi.org/10.5281/zen
 - **Cite.** MPL-2.0 does not itself require a citation, but the authors ask that both the Zenodo record and Kotthaus et al. (2014) be cited.
 
 The documentation PDF also refers to LUMA terms and conditions at `http://LondonClimate.info/LUMA/Conditions.html`; that address no longer resolves, and the Zenodo record's licence is the one recorded. The collection footer's `license_note` repeats this summary. It is not legal advice.
+| `ghisa` (not released) | `LicenseRef-NASA-EOSDIS-Open` | LP DAAC: each product "is openly shared, without restriction, in accordance with the EOSDIS Data Use and Citation Guidance". Cite the product's DOI (the dataset `citation`). |
 
 ## EcoSIS: per-dataset licences
 

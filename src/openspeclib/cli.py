@@ -30,6 +30,7 @@ LOADERS = {
     "dlr_german_urban": "openspeclib.loaders.dlr_german_urban:DlrGermanUrbanLoader",
     "madlib": "openspeclib.loaders.madlib:MadlibLoader",
     "slum": "openspeclib.loaders.slum:SlumLoader",
+    "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
 }
 
 
@@ -100,7 +101,12 @@ def download(source: str, target: Path) -> None:
         )
     else:
         click.echo(f"Downloading {source} to {target}...")
-    result_path = loader.download(target)
+    try:
+        result_path = loader.download(target)
+    except FileNotFoundError as exc:
+        # A manual-download loader whose files are not in place (e.g. GHISA)
+        # explains where to get them; show that without a traceback.
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"Data directory: {result_path}")
 
 
