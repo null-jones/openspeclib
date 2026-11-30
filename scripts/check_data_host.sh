@@ -51,6 +51,18 @@ status() {
     sed -nE 's/^HTTP\/[0-9.]+ ([0-9]{3}).*/\1/p' | tail -1
 }
 
+# details HEADERS URL: what answered a failed request, to tell an R2 error from a
+# Cloudflare security rule (cf-mitigated, or a block page) and find it by cf-ray
+# in the dashboard (Security -> Events).
+details() {
+    grep -E '^(server|cf-ray|cf-mitigated|cf-cache-status|content-type|x-amz-[a-z-]+):' <<<"$1" | sed 's/^/        /'
+    local body
+    body="$(curl -sS --max-time 60 -H 'Range: bytes=0-511' "$2" 2>&1 | head -c 512 | tr -s '\r\n\t ' ' ' |
+        sed -E 's/<[^>]*>/ /g; s/ +/ /g' | cut -c1-300)"
+    [[ -n "$body" ]] && echo "        GET body: $body"
+    return 0
+}
+
 origin_args=()
 [[ -n "$ORIGIN" ]] && origin_args=(-H "Origin: $ORIGIN")
 # "${origin_args[@]}" fails under set -u in bash 3.2 when empty.
@@ -59,6 +71,7 @@ with_origin() {
 }
 
 echo "==> $BASE/checksums.txt"
+echo "    from $(curl -sS --max-time 10 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n 's/^ip=//p') (this machine's public IP)"
 if ! checksums="$(curl -sSf --compressed --max-time 60 "$BASE/checksums.txt")"; then
     echo "  FAIL: checksums.txt is missing; is release $2 uploaded?"
     exit 1
@@ -81,6 +94,7 @@ for file in "${files[@]}"; do
     length="$(header content-length <<<"$h")"
     if [[ "$code" != 200 && "$code" != 206 ]]; then
         fail "HEAD answered $code"
+        details "$h" "$url"
         continue
     fi
     if [[ -z "$length" || "$length" -le 0 ]]; then
