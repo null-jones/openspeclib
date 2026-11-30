@@ -8,7 +8,9 @@ release layout:
   whose footer ``release`` is the release version;
 * ``id-migration.csv`` — ``old_id,new_id`` for every spectrum whose id
   changed from the v0 layout (``{library}:{original_id}``, and
-  ``ecosis:{dataset_id}:{spectrum_id}`` for EcoSIS);
+  ``ecosis:{dataset_id}:{spectrum_id}`` for EcoSIS). Only collections that
+  had a v0 loader (:data:`V0_COLLECTIONS`) have v0 ids; spectra of newer
+  collections never had another id and are not listed;
 * ``checksums.txt`` — ``sha256  filename`` for every other file.
 
 Collection and dataset metadata (licences, citations, inclusion) come from
@@ -35,7 +37,15 @@ ID_MIGRATION_FILENAME = "id-migration.csv"
 CHECKSUMS_FILENAME = "checksums.txt"
 
 
-def legacy_id(record: SpectrumRecord) -> str:
+# Collections that had a loader in v0 (releases up to v0.0.7), and so v0 ids.
+# A collection added since has no v0 ids: listing its spectra in
+# id-migration.csv would map ids that never existed.
+V0_COLLECTIONS = frozenset(
+    {"usgs_splib07", "ecostress", "ecosis", "relab", "asu_tes", "bishop", "ossl"}
+)
+
+
+def legacy_id(record: SpectrumRecord) -> str | None:
     """Reproduce the v0 (OpenSpecLib 0.1) id of a record.
 
     v0 ids were ``{library}:{original_id}`` for every source except EcoSIS
@@ -46,8 +56,11 @@ def legacy_id(record: SpectrumRecord) -> str:
         record: A v1 record.
 
     Returns:
-        The id the same spectrum had in v0.
+        The id the same spectrum had in v0, or ``None`` when its collection
+        is not in :data:`V0_COLLECTIONS` (it had no v0 id).
     """
+    if record.collection not in V0_COLLECTIONS:
+        return None
     if record.collection == "ecosis" and record.dataset_id:
         return f"ecosis:{record.dataset_id}:{record.original_id}"
     if record.collection == "ossl":
@@ -203,7 +216,7 @@ def build_collection(
     collection = metadata.collection
     interner = storage.AxisInterner()
     rows: list[storage.SpectrumRow] = []
-    old_ids: list[str] = []
+    old_ids: list[str | None] = []
     for record in records:
         if record.collection != collection.id:
             raise ValueError(
@@ -211,10 +224,12 @@ def build_collection(
             )
         rows.append(storage.record_to_row(record, interner))
         old_ids.append(legacy_id(record))
-    collisions = resolve_id_collisions(rows, old_ids)
+    collisions = resolve_id_collisions(rows, [old or "" for old in old_ids])
     if collisions:
         logger.info("%s: resolved %d id collisions", collection.id, collisions)
-    migrations = sorted((old, row.id) for old, row in zip(old_ids, rows) if old != row.id)
+    migrations = sorted(
+        (old, row.id) for old, row in zip(old_ids, rows) if old is not None and old != row.id
+    )
     path = output_dir / f"{collection.id}.parquet"
     result = storage.write_rows(rows, path, collection, metadata.datasets, created=created)
     return CollectionBuild(

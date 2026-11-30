@@ -76,6 +76,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import json
 import logging
 import math
@@ -346,9 +347,30 @@ def read_wide_csv(path: Path) -> tuple[list[float], dict[str, list[float]]]:
         header order, the raw values aligned with it (NaN for empty cells).
 
     Raises:
-        SlumFormatError: If the header is not ``wavelength`` followed by unique
-            sample ids, a row has the wrong number of cells, a wavelength is
-            missing or not a positive finite number, or a value is not a number.
+        SlumFormatError: If the file is not UTF-8 text readable as CSV, the
+            header is not ``wavelength`` followed by unique sample ids, a row has
+            the wrong number of cells, a wavelength is missing or not a positive
+            finite number, or a value is not a number.
+    """
+    try:
+        return _read_wide_csv(path)
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise SlumFormatError(f"{path.name}: not a readable UTF-8 CSV file: {exc}") from None
+
+
+def _read_wide_csv(path: Path) -> tuple[list[float], dict[str, list[float]]]:
+    """Read a SLUM wide CSV; see :func:`read_wide_csv`.
+
+    Args:
+        path: Path to the CSV.
+
+    Returns:
+        ``(wavelengths, columns)`` as for :func:`read_wide_csv`.
+
+    Raises:
+        SlumFormatError: If the layout is not the documented one.
+        UnicodeDecodeError: If the file is not UTF-8.
+        csv.Error: If the CSV cannot be parsed.
     """
     name = path.name
     with path.open(newline="", encoding="utf-8-sig") as f:
@@ -633,9 +655,11 @@ def download_file(spec: ZenodoFile, target_dir: Path) -> Path:
     except urllib.error.HTTPError as exc:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"Download of {url} failed: HTTP {exc.code} {exc.reason}") from exc
-    except (urllib.error.URLError, OSError) as exc:
+    except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
+        # HTTPException covers a response cut off mid-body (IncompleteRead on a
+        # chunked transfer), which is not an OSError.
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"Download of {url} failed: {exc}") from exc
+        raise RuntimeError(f"Download of {url} failed: {exc!r}") from exc
     if size != spec.size or digest.hexdigest() != spec.md5:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(

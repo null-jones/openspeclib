@@ -1,6 +1,7 @@
 """Tests for the SLUM (Spectral Library of impervious Urban Materials) loader."""
 
 import hashlib
+import http.client
 import io
 import logging
 import math
@@ -190,6 +191,15 @@ class TestRejections:
         assert all(r.id.endswith("_sw") for r in records)
         assert loader.fatal_error_count == 1
 
+    def test_non_utf8_file_is_fatal(self, tmp_path: Path) -> None:
+        src = _copy_fixtures(tmp_path)
+        (src / "LUMA_SLUM_SW.csv").write_bytes(b'"wavelength","A001"\n350,\xff\xfe12\n')
+        records, loader = _load(src)
+        assert all(r.id.endswith("_lw") for r in records)
+        assert loader.fatal_error_count >= 1
+        with pytest.raises(SlumFormatError, match="UTF-8"):
+            read_wide_csv(src / "LUMA_SLUM_SW.csv")
+
     def test_short_row_rejects_file(self, tmp_path: Path) -> None:
         src = _copy_fixtures(tmp_path)
         path = src / "LUMA_SLUM_SW.csv"
@@ -310,6 +320,28 @@ class TestDownload:
         monkeypatch.setattr(slum.urllib.request, "urlopen", fail)
         with pytest.raises(RuntimeError, match="HTTP 404"):
             download_file(_spec("f.csv", b"x"), tmp_path)
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            http.client.IncompleteRead(b"x" * 10, 90),  # chunked body cut off
+            TimeoutError("timed out"),
+            ConnectionResetError("reset by peer"),
+        ],
+    )
+    def test_connection_lost_mid_file_leaves_nothing(
+        self, tmp_path: Path, monkeypatch, error: Exception
+    ) -> None:
+        class _Breaks(_FakeResponse):
+            def read(self, size: int = -1) -> bytes:
+                if self.tell():
+                    raise error
+                return super().read(10)
+
+        monkeypatch.setattr(slum.urllib.request, "urlopen", lambda r, timeout: _Breaks(b"y" * 100))
+        with pytest.raises(RuntimeError, match="failed"):
+            download_file(_spec("f.csv", b"y" * 100), tmp_path)
         assert list(tmp_path.iterdir()) == []
 
     def test_loader_download_fetches_every_record_file(self, tmp_path: Path, monkeypatch) -> None:

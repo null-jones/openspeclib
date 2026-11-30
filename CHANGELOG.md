@@ -13,6 +13,10 @@ Two version numbers are involved:
 
 - SLUM loader (`slum`, reserved, not in releases): the Spectral Library of impervious Urban Materials (Kotthaus et al. 2014; Zenodo doi:10.5281/zenodo.4263842, MPL-2.0), 74 urban material samples, each with a short-wave reflectance (`biconical`) and a long-wave emissivity (`directional`) spectrum linked through `extra.paired_spectrum_id`, 148 spectra in all. Automatic download from Zenodo with MD5 verification.
 
+### Fixed
+
+- `combine` no longer lists spectra of collections added after v0 in `id-migration.csv`. It assumed every collection had v0 ids `{collection}:{original_id}`, so a new collection got rows mapping ids that never existed to its real ids.
+
 ## [0.2.0] - 2026-10-30
 
 The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, [RFC 0001](docs/rfcs/0001-format-v1.md)). It also fixes data errors present in every earlier release, so users of v0.0.x releases should switch rather than keep the old files. The release holds 29,669 spectra: USGS Spectral Library Version 7 (2,457), ECOSTRESS (3,451) and a curated EcoSIS collection (23,761).

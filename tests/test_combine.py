@@ -133,6 +133,28 @@ class TestIds:
             ["usgs_splib07:a+b", "usgs_splib07:a_b"],
         ]
 
+    def test_collection_without_v0_ids_has_no_migrations(self, tmp_path: Path) -> None:
+        # A collection added after v0 never had {collection}:{original_id} ids;
+        # listing them would map ids that never existed (here one old id to two).
+        recs = [
+            make_record("s1_sw", collection="newlib", original_id="s1"),
+            make_record("s1_lw", collection="newlib", original_id="s1"),
+        ]
+        assert legacy_id(recs[0]) is None
+        build = build_library({"newlib": (recs, _meta("newlib"))}, tmp_path)
+        assert build.collections[0].migrations == []
+        with open(tmp_path / "id-migration.csv", newline="") as fh:
+            assert list(csv.reader(fh)) == [["old_id", "new_id"]]
+
+    def test_colliding_ids_without_v0_ids(self, tmp_path: Path) -> None:
+        recs = [
+            make_record("a_b", collection="newlib", original_id="a+b"),
+            make_record("a_b", collection="newlib", original_id="a b"),
+        ]
+        build = build_library({"newlib": (recs, _meta("newlib"))}, tmp_path)
+        assert build.collections[0].collisions == 1
+        assert build.collections[0].migrations == []
+
     def test_collisions_resolved_deterministically(self, tmp_path: Path) -> None:
         # "a+b", "a b" and "a_b" all sanitise to "a_b".
         recs = [
