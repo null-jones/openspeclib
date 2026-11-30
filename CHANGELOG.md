@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- Loader for MADLib, the MArine Debris hyperspectral reference Library collection (`madlib`, 4TU.ResearchData, CC BY 4.0; not in releases): one spectrum per sample (mean with standard deviation, or single), 2,680 spectra from 13 source datasets, with geometry from each sample's setup metadata and its polymer, weathering and aqueous state in `extra`.
+
 ## [0.2.0] - 2026-10-30
 
 The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, [RFC 0001](docs/rfcs/0001-format-v1.md)). It also fixes data errors present in every earlier release, so users of v0.0.x releases should switch rather than keep the old files. The release holds 29,669 spectra: USGS Spectral Library Version 7 (2,457), ECOSTRESS (3,451) and a curated EcoSIS collection (23,761).

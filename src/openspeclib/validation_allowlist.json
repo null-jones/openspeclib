@@ -7,6 +7,18 @@
       "checks": ["value_out_of_bounds"],
       "bounds": {"max": 2.1},
       "reason": "Published by USGS as-is: a ratio-like test spectrum (wavelength-shifted LawnGrass, values ~1.0 from 0.3 to 2.3 um rather than a grass reflectance curve). Its 2.014 peak is a single noisy point in the 2.75 um water band. Not a scale error; bound raised to 2.1 so any real rescale still fails."
+    },
+    {
+      "id": "madlib:13_182",
+      "checks": ["value_out_of_bounds"],
+      "bounds": {"max": 2.0},
+      "reason": "Published by MADLib as-is (dataset 13, Corbari et al. 2024, beach litter on a white background, MADLib flag 1). The spectrum's median is 0.45; only its last two bands, 2298 and 2299 nm (1.91, 1.96), exceed 1.5. They sit isolated after a NaN gap (1421-2297 nm) at the long-wavelength end of the dataset's range (every dataset-13 spectrum ends at 2299 nm), noise that MADLib's visual noise removal left in. Not a scale error; bound raised to 2.0 so any real rescale still fails."
+    },
+    {
+      "id": "madlib:13_220",
+      "checks": ["value_out_of_bounds"],
+      "bounds": {"max": 1.7},
+      "reason": "Published by MADLib as-is (dataset 13, Corbari et al. 2024, a metal item on a white background, MADLib flag 1). The spectrum's median is 0.74; only its last two bands, 2298 and 2299 nm (1.63, 1.62), exceed 1.5. They sit isolated after a NaN gap (1330-2297 nm) at the long-wavelength end of the dataset's range (every dataset-13 spectrum ends at 2299 nm), noise that MADLib's visual noise removal left in. Not a scale error; bound raised to 1.7 so any real rescale still fails."
     }
   ]
 }

@@ -23,6 +23,7 @@ openspeclib download --source <source> --target raw/<source>
 | `ecostress` | `ecostress` | Hugging Face mirror of the JPL archive | yes |
 | `ecosis` | `ecosis` | EcoSIS API, one JSON bundle per curated package | yes |
 | `ossl` | `ossl` | Three compressed CSV tables on Google Cloud Storage | yes |
+| `madlib` | `madlib` | 4TU.ResearchData (two CSV files and the ReadMe, checked against the published MD5s) | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
@@ -106,6 +107,13 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### MADLib (`madlib`, not in releases)
+
+- One record per sample, local id `{DatasetNumber}_{SampleNumber}`: MADLib's `Mean` row, flagged `averaged`, with the sample's `StDev` row as `values_stddev`, or its `Single` row for samples without replicates. `Median` rows and `Mean` rows in which every band is NaN are left out (`inclusion: subset`). Each of MADLib's 13 source datasets is a dataset (`ds01` to `ds13`). Licence CC-BY-4.0.
+- Reflectance in nm, stored as published: MADLib states no unit, but its values are fractions (the whole file lies between about −0.02 and 1.96; white pellets and panels reach 0.9–1.0), so `extra.source_reflectance_divisor` is 1. The NaN padding to MADLib's common 280–2500 nm axis is trimmed at either end; nothing is resampled.
+- Geometry comes from each sample's own setup metadata (`Setting`, `Lighting`, `FoV (deg)`; ESSD section 2.4.6), recorded in `extra.geometry_rule`: indoors under halogen lamps with a stated field of view is `biconical` (`indoor_lamp_conical_view`), outdoors under sunlight with a stated field of view is `hemispherical_conical` (`outdoor_sun_conical_view`), anything else `unknown`. `measurement_reference` comes from the `Reference Standard` panel (`spectralon`, `barium_sulfate`, `ptfe`).
+- Plastics and other debris are `man_made`, with the polymer (or object type) as subcategory; wood and cork are `npv`, a background measured under water is `water`, and a dry background or reference panel is `other`. Polymer, object, colour, size, weathering, aqueous state (dry, wet, floating, submerged), water type and the rest of the per-sample metadata are in `extra`; MADLib's ">50% NaN" flag is also in `quality_notes`.
 
 ## 3. Combine
 
