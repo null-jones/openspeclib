@@ -84,10 +84,11 @@ export default function ResultsTable() {
               d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
           <p className="text-sm font-medium">No spectra found</p>
-          {state.selectedSensor ? (
+          {state.selectedSensors.length > 0 ? (
             <p className="text-xs mt-1">
               The sensor filter limits results to reflectance spectra overlapping{' '}
-              {state.selectedSensor.name}'s range — try removing it or adjusting your search
+              {state.selectedSensors.length === 1 ? `${state.selectedSensors[0].name}'s range` : 'the selected sensors\' ranges'}
+              {' '}— try removing it or adjusting your search
             </p>
           ) : (
             <p className="text-xs mt-1">Try adjusting your search or filters</p>
@@ -117,7 +118,7 @@ export default function ResultsTable() {
       <div className="flex items-center justify-between mb-2 px-1">
         <span className="text-xs text-gray-500">
           {resultCount.toLocaleString()} result{resultCount !== 1 ? 's' : ''}
-          {state.selectedSensor && ' (reflectance only)'}
+          {state.selectedSensors.length > 0 && ' (reflectance only)'}
         </span>
         <span className="text-xs text-gray-400">
           {libraryIds.length} in library

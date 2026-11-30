@@ -7,7 +7,7 @@ import { countBy } from '../../lib/data/search';
 export default function QuantityFilter() {
   const { state, dispatch } = useAppContext();
   const active = state.selectedQuantity;
-  const sensorForcesReflectance = !!state.selectedSensor;
+  const sensorForcesReflectance = state.selectedSensors.length > 0;
   const counts = useMemo(() => countBy(state.records, (r) => r.quantity), [state.records]);
 
   return (

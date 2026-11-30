@@ -43,10 +43,11 @@ function commentLines(text: string): string[] {
  * spectrum (or one table of sensor bands when downsampled). Wavelengths stay
  * in each spectrum's native unit; NaN marks missing bands.
  */
-export function buildCsv(items: ExportSpectrum[], useDownsampled: boolean, attribution: string[]): string {
+export function buildCsv(items: ExportSpectrum[], useDownsampled: boolean, attribution: string[], sensorName?: string): string {
   const out = attribution.flatMap(commentLines);
   out.push('');
   if (useDownsampled && items.some((i) => i.downsampled)) {
+    if (sensorName) out.push(...commentLines(`Resampled to ${sensorName} bands (Gaussian spectral response at each band's centre and FWHM)`), '');
     const firstDs = items.find((i) => i.downsampled)!.downsampled!;
     const missing = notDownsampled(items);
     if (missing.length) {
@@ -120,7 +121,7 @@ export interface EnviFiles {
  * ENVI spectral library: every spectrum on one wavelength grid in µm (the
  * first spectrum's, or the sensor bands when downsampled), float32, BSQ.
  */
-export function buildEnvi(items: ExportSpectrum[], useDownsampled: boolean, attribution: string[]): EnviFiles {
+export function buildEnvi(items: ExportSpectrum[], useDownsampled: boolean, attribution: string[], sensorName?: string): EnviFiles {
   let wavelengths: number[];
   const names: string[] = [];
   const data: Float32Array[] = [];
@@ -162,7 +163,7 @@ export function buildEnvi(items: ExportSpectrum[], useDownsampled: boolean, attr
   const quantities = [...new Set(used.map((s) => s.quantity))].join(', ');
   const hdr = [
     'ENVI',
-    `description = {OpenSpecLib viewer export. Values: ${quantities}. Licences and citations: attribution.txt}`,
+    `description = {OpenSpecLib viewer export${sensorName && useDownsampled ? ` resampled to ${sensorName.replace(/[{}]/g, '')}` : ''}. Values: ${quantities}. Licences and citations: attribution.txt}`,
     `samples = ${samples}`,
     `lines = ${lines}`,
     'bands = 1',
@@ -187,24 +188,52 @@ export function buildEnvi(items: ExportSpectrum[], useDownsampled: boolean, attr
   return { sli, hdr, attribution: [...attribution, ...table, ''].join('\n') };
 }
 
+/** The library resampled to one sensor. */
+export interface ResampledExport {
+  sensorId: string;
+  sensorName: string;
+  items: ExportSpectrum[];
+}
+
+/**
+ * Download the library. With no sensors, the original spectra; with one, the
+ * spectra resampled to it (same files as before multi-sensor resampling);
+ * with several, a zip holding one CSV, or one ENVI folder, per sensor.
+ */
 export function exportLibrary(
-  items: ExportSpectrum[],
-  useDownsampled: boolean,
+  spectra: SpectrumFull[],
+  resampled: ResampledExport[],
   format: ExportFormat,
   collections: Map<string, CollectionMeta>,
 ): void {
-  if (items.length === 0) return;
-  const attribution = exportAttribution(items, collections);
-  if (format === 'csv') {
-    download(new Blob([buildCsv(items, useDownsampled, attribution)], { type: 'text/csv' }), 'spectral_library.csv');
+  if (spectra.length === 0) return;
+  const original = spectra.map((spectrum) => ({ spectrum, downsampled: null }));
+  const attribution = exportAttribution(original, collections);
+  if (resampled.length <= 1) {
+    const one = resampled[0];
+    const items = one ? one.items : original;
+    if (format === 'csv') {
+      download(new Blob([buildCsv(items, !!one, attribution, one?.sensorName)], { type: 'text/csv' }), 'spectral_library.csv');
+      return;
+    }
+    const zip = new JSZip();
+    addEnvi(zip, '', buildEnvi(items, !!one, attribution, one?.sensorName));
+    void zip.generateAsync({ type: 'blob' }).then((blob) => download(blob, 'spectral_library_envi.zip'));
     return;
   }
-  const files = buildEnvi(items, useDownsampled, attribution);
   const zip = new JSZip();
-  zip.file('spectral_library.sli', files.sli);
-  zip.file('spectral_library.hdr', files.hdr);
-  zip.file('attribution.txt', files.attribution);
-  void zip.generateAsync({ type: 'blob' }).then((blob) => download(blob, 'spectral_library_envi.zip'));
+  for (const r of resampled) {
+    if (format === 'csv') zip.file(`spectral_library_${r.sensorId}.csv`, buildCsv(r.items, true, attribution, r.sensorName));
+    else addEnvi(zip, `${r.sensorId}/`, buildEnvi(r.items, true, attribution, r.sensorName));
+  }
+  const name = format === 'csv' ? 'spectral_library_resampled_csv.zip' : 'spectral_library_resampled_envi.zip';
+  void zip.generateAsync({ type: 'blob' }).then((blob) => download(blob, name));
+}
+
+function addEnvi(zip: JSZip, prefix: string, files: EnviFiles): void {
+  zip.file(`${prefix}spectral_library.sli`, files.sli);
+  zip.file(`${prefix}spectral_library.hdr`, files.hdr);
+  zip.file(`${prefix}attribution.txt`, files.attribution);
 }
 
 function download(blob: Blob, filename: string): void {

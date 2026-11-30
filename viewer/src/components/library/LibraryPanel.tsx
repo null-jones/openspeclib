@@ -5,7 +5,7 @@ import Badge from '../common/Badge';
 
 export default function LibraryPanel() {
   const { state, dispatch } = useAppContext();
-  const { libraryIds, librarySpectra, libraryLoading, libraryError, libraryNotice, selectedSensor, downsamplingEnabled, downsampledData } = state;
+  const { libraryIds, librarySpectra, libraryLoading, libraryError, libraryNotice, selectedSensors, downsamplingEnabled, downsampledData } = state;
   const [exportFormat, setExportFormat] = useState<ExportFormat>('csv');
   const spectraById = new Map(librarySpectra.map((s) => [s.id, s]));
   // After a remove, focus moves to the next row's remove button (or the
@@ -63,12 +63,19 @@ export default function LibraryPanel() {
     );
   }
 
+  const resampling = downsamplingEnabled && selectedSensors.length > 0;
   const handleExport = () => {
-    const items = librarySpectra.map((s) => ({
-      spectrum: s,
-      downsampled: downsampledData.get(s.id) ?? null,
-    }));
-    exportLibrary(items, downsamplingEnabled && !!selectedSensor, exportFormat, state.collections);
+    const resampled = resampling
+      ? selectedSensors.map((sensor) => ({
+          sensorId: sensor.id,
+          sensorName: sensor.name,
+          items: librarySpectra.map((s) => ({
+            spectrum: s,
+            downsampled: downsampledData.get(sensor.id)?.get(s.id) ?? null,
+          })),
+        }))
+      : [];
+    exportLibrary(librarySpectra, resampled, exportFormat, state.collections);
   };
 
   return (
@@ -98,6 +105,11 @@ export default function LibraryPanel() {
             <button
               onClick={handleExport}
               disabled={librarySpectra.length === 0}
+              title={
+                resampling && selectedSensors.length > 1
+                  ? `Exports a zip with one ${exportFormat === 'csv' ? 'CSV' : 'ENVI library'} per sensor`
+                  : undefined
+              }
               className="px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-md hover:bg-indigo-700
                          disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
             >
@@ -113,21 +125,30 @@ export default function LibraryPanel() {
           </div>
         </div>
 
-        {/* Downsample controls */}
-        {selectedSensor && (
+        {/* Resample controls */}
+        {selectedSensors.length > 0 && (
           <div className="mt-2 pt-2 border-t border-gray-50">
-            <label className="flex items-center gap-2 text-xs text-gray-600">
+            <label className="flex items-start gap-2 text-xs text-gray-600">
               <input
                 type="checkbox"
                 checked={downsamplingEnabled}
                 onChange={(e) =>
                   dispatch({ type: 'SET_DOWNSAMPLING_ENABLED', enabled: e.target.checked })
                 }
-                className="w-3.5 h-3.5 rounded text-indigo-600"
+                className="mt-px w-3.5 h-3.5 rounded text-indigo-600"
               />
               <span>
-                Downsample to <span className="font-medium text-gray-700">{selectedSensor.name}</span>
-                <span className="text-gray-400 ml-1">({selectedSensor.bands.length} bands)</span>
+                Resample to{' '}
+                {selectedSensors.map((sensor, i) => (
+                  <span key={sensor.id}>
+                    {i > 0 && (i === selectedSensors.length - 1 ? ' and ' : ', ')}
+                    <span className="font-medium text-gray-700">{sensor.name}</span>
+                    <span className="text-gray-400 ml-1">({sensor.bands.length} bands)</span>
+                  </span>
+                ))}
+                {selectedSensors.length > 1 && downsamplingEnabled && (
+                  <span className="text-gray-400"> · exports one file per sensor</span>
+                )}
               </span>
             </label>
           </div>
@@ -150,7 +171,8 @@ export default function LibraryPanel() {
       )}
 
       {/* Selected spectra list */}
-      <div ref={listRef} className="max-h-40 overflow-y-auto divide-y divide-gray-50">
+      {/* Two columns from xl, so a longer library takes half the height. */}
+      <div ref={listRef} className="max-h-40 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 xl:gap-x-4 [&>*]:border-b [&>*]:border-gray-50">
         {libraryIds.map((id, index) => {
           const spectrum = spectraById.get(id);
           const record = state.recordById.get(id);

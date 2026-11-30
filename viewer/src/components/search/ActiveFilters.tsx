@@ -18,7 +18,7 @@ export default function ActiveFilters() {
     state.selectedGeometries.length > 0 ||
     state.hideSimulated ||
     wavelengthFiltered ||
-    state.selectedSensor;
+    state.selectedSensors.length > 0;
 
   if (!hasFilters) return null;
 
@@ -65,12 +65,13 @@ export default function ActiveFilters() {
           }
         />
       )}
-      {state.selectedSensor && (
+      {state.selectedSensors.map((sensor) => (
         <Tag
-          label={state.selectedSensor.name}
-          onRemove={() => dispatch({ type: 'SET_SENSOR', sensor: null })}
+          key={sensor.id}
+          label={sensor.name}
+          onRemove={() => dispatch({ type: 'TOGGLE_SENSOR', sensor })}
         />
-      )}
+      ))}
       <button
         onClick={() => dispatch({ type: 'CLEAR_FILTERS' })}
         className="text-xs text-gray-400 hover:text-red-500 underline decoration-dotted"

@@ -90,8 +90,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // The app's own updates use replaceState, which does not fire this.
   useEffect(() => {
     const onHash = () => {
-      const { view, formatPage, formatSection, searchText, selectedCategories, selectedSources, selectedQuantity, selectedGeometries, hideSimulated, wavelengthRange, selectedSensor, downsamplingEnabled, libraryIds } = initialState;
-      const defaults = { view, formatPage, formatSection, searchText, selectedCategories, selectedSources, selectedQuantity, selectedGeometries, hideSimulated, wavelengthRange, selectedSensor, downsamplingEnabled, libraryIds };
+      const { view, formatPage, formatSection, searchText, selectedCategories, selectedSources, selectedQuantity, selectedGeometries, hideSimulated, wavelengthRange, selectedSensors, downsamplingEnabled, libraryIds } = initialState;
+      const defaults = { view, formatPage, formatSection, searchText, selectedCategories, selectedSources, selectedQuantity, selectedGeometries, hideSimulated, wavelengthRange, selectedSensors, downsamplingEnabled, libraryIds };
       dispatch({ type: 'HYDRATE_FROM_URL', state: { ...defaults, ...decodeHashToState(window.location.hash) } });
       // A notice about the previous link's ids no longer applies.
       dispatch({ type: 'SET_LIBRARY_NOTICE', notice: null });
@@ -152,8 +152,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // The default range means "no filter": rows outside it still show.
       wavelengthMin: isDefaultRange ? null : state.wavelengthRange[0],
       wavelengthMax: isDefaultRange ? null : state.wavelengthRange[1],
-      sensorWavelengthMin: state.selectedSensor?.wavelengthMin ?? null,
-      sensorWavelengthMax: state.selectedSensor?.wavelengthMax ?? null,
+      // Every sensor covers the visible-NIR, so their ranges form one
+      // interval: overlapping it is overlapping at least one sensor.
+      sensorWavelengthMin: state.selectedSensors.length ? Math.min(...state.selectedSensors.map((s) => s.wavelengthMin)) : null,
+      sensorWavelengthMax: state.selectedSensors.length ? Math.max(...state.selectedSensors.map((s) => s.wavelengthMax)) : null,
       sort: state.sort,
     };
     const { results, total } = searchRecords(state.records, filters, state.pageOffset, state.pageLimit);
@@ -168,7 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     state.selectedGeometries,
     state.hideSimulated,
     state.wavelengthRange,
-    state.selectedSensor,
+    state.selectedSensors,
     state.sort,
     state.pageOffset,
     state.pageLimit,
@@ -195,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectedGeometries,
     hideSimulated,
     wavelengthRange,
-    selectedSensor,
+    selectedSensors,
     downsamplingEnabled,
     libraryIds,
   } = state;
@@ -214,7 +216,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             selectedGeometries,
             hideSimulated,
             wavelengthRange,
-            selectedSensor,
+            selectedSensors,
             downsamplingEnabled,
             libraryIds,
           }),
@@ -233,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectedGeometries,
     hideSimulated,
     wavelengthRange,
-    selectedSensor,
+    selectedSensors,
     downsamplingEnabled,
     libraryIds,
   ]);
@@ -276,20 +278,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [libraryKey, state.dataLoaded, state.records, state.libraryRetryNonce]);
 
-  // Compute downsampled data when library spectra or sensor change.
+  // Compute resampled data when library spectra or sensors change.
   useEffect(() => {
-    if (!state.selectedSensor || !state.downsamplingEnabled) {
-      dispatch({ type: 'SET_DOWNSAMPLED_DATA', data: new Map() });
-      return;
-    }
-    const data = new Map<string, DownsampledResult[]>();
-    for (const spectrum of state.librarySpectra) {
+    const data = new Map<string, Map<string, DownsampledResult[]>>();
+    if (state.selectedSensors.length > 0 && state.downsamplingEnabled) {
       // Ascending µm; missing bands stay in as NaN and count as gaps.
-      const { wavelengths, values } = toMicrometersWithValues(spectrum.wavelengths, spectrum.values, spectrum.wavelength_unit);
-      data.set(spectrum.id, downsampleSpectrum(wavelengths, values, state.selectedSensor.bands));
+      const axes = state.librarySpectra.map((spectrum) => ({
+        id: spectrum.id,
+        ...toMicrometersWithValues(spectrum.wavelengths, spectrum.values, spectrum.wavelength_unit),
+      }));
+      for (const sensor of state.selectedSensors) {
+        const bySpectrum = new Map<string, DownsampledResult[]>();
+        for (const { id, wavelengths, values } of axes) {
+          bySpectrum.set(id, downsampleSpectrum(wavelengths, values, sensor.bands));
+        }
+        data.set(sensor.id, bySpectrum);
+      }
     }
     dispatch({ type: 'SET_DOWNSAMPLED_DATA', data });
-  }, [state.librarySpectra, state.selectedSensor, state.downsamplingEnabled]);
+  }, [state.librarySpectra, state.selectedSensors, state.downsamplingEnabled]);
 
   const openCollection = useCallback(async (req: OpenRequest): Promise<boolean> => {
     openAbortRef.current?.abort();

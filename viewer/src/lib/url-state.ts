@@ -16,15 +16,17 @@ export type ShareableState = Pick<
   | 'selectedGeometries'
   | 'hideSimulated'
   | 'wavelengthRange'
-  | 'selectedSensor'
+  | 'selectedSensors'
   | 'downsamplingEnabled'
   | 'libraryIds'
 >;
 
 /**
- * Shareable state in the URL hash: the active area, filters, sensor, and
+ * Shareable state in the URL hash: the active area, filters, sensors, and
  * library selection.
- * `#q=quartz&cat=mineral,rock&src=usgs_splib07&qty=reflectance&geo=biconical&nosim=1&wl=0.4-2.5&sensor=sentinel2&lib=id1,id2&ds=0`
+ * `#q=quartz&cat=mineral,rock&src=usgs_splib07&qty=reflectance&geo=biconical&nosim=1&wl=0.4-2.5&sensor=sentinel2,landsat8&lib=id1,id2&ds=0`
+ * `sensor=` holds one sensor id or several, comma-separated; links with a
+ * single id (from before multi-sensor resampling) decode unchanged.
  * Links from before Format v1 used `tech=` for the quantity; it still decodes.
  * The Format area adds `view=format`, plus `page=check` for the checker or
  * `sec=<section>` for a reference section. No `view` means the explorer, so
@@ -50,7 +52,7 @@ export function encodeStateToHash(state: ShareableState): string {
   if (lo !== DEFAULT_WAVELENGTH_RANGE[0] || hi !== DEFAULT_WAVELENGTH_RANGE[1]) {
     params.set('wl', `${lo}-${hi}`);
   }
-  if (state.selectedSensor) params.set('sensor', state.selectedSensor.id);
+  if (state.selectedSensors.length > 0) params.set('sensor', state.selectedSensors.map((s) => s.id).join(','));
   if (!state.downsamplingEnabled) params.set('ds', '0');
   if (state.libraryIds.length > 0) {
     // Ids never contain commas; URLSearchParams percent-encodes the rest.
@@ -109,10 +111,11 @@ export function decodeHashToState(hash: string): Partial<AppState> {
     }
   }
 
-  const sensorId = params.get('sensor');
-  if (sensorId) {
-    const sensor = ALL_SENSORS.find((s) => s.id === sensorId);
-    if (sensor) out.selectedSensor = sensor;
+  const sensorIds = params.get('sensor');
+  if (sensorIds) {
+    const ids = [...new Set(sensorIds.split(',').filter(Boolean))];
+    const sensors = ids.map((id) => ALL_SENSORS.find((s) => s.id === id)).filter((s) => s !== undefined);
+    if (sensors.length) out.selectedSensors = sensors;
   }
 
   if (params.get('ds') === '0') out.downsamplingEnabled = false;
