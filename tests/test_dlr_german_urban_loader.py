@@ -1,6 +1,7 @@
 """Tests for the DLR German image spectral library (urban surface materials) loader."""
 
 import hashlib
+import http.client
 import io
 import math
 import shutil
@@ -111,6 +112,9 @@ class TestMetadata:
             assert r.measurement.processing == []
             rule = r.extra["geometry_rule"]
             assert "HDRF" in rule and "Jilge et al. 2017" in rule
+            # Dresden and Potsdam reflectance conversion is documented in Heiden et al. 2007.
+            assert "Heiden et al. 2007" in rule and "empirical line" in rule
+            assert "sec. 2.1" in rule
 
     def test_license_and_collection_info(self):
         _, records = _records()
@@ -141,6 +145,17 @@ class TestMalformed:
         loader, records = _records(source)
         assert loader.fatal_error_count == 1
         assert len(records) == 5
+
+    @pytest.mark.parametrize("renamed", ["rtil   [1] ,", "rtil   [01] ,", "rtil   [1 ,"])
+    def test_name_repeating_an_id_is_fatal(self, source, renamed):
+        # "rtil   [1]", "rtil   [01]" and "rtil   [1" all map to the local id rtil_1,
+        # which the next spectrum ("rtil   [1") already has.
+        _edit_header(source, "rtil   [0] ,", renamed)
+        loader, records = _records(source)
+        assert loader.fatal_error_count == 1
+        ids = [r.id for r in records.values()]
+        assert len(ids) == len(set(ids)) == 5
+        assert "dlr_german_urban:rtil_0" not in ids
 
     def test_missing_scale_factor_raises(self, source):
         _edit_header(source, "reflectance scale factor = 1.0\n", "")
@@ -239,6 +254,16 @@ class TestDownload:
 
         monkeypatch.setattr(mod.urllib.request, "urlopen", failing)
         with pytest.raises(RuntimeError, match="HTTP 503"):
+            DlrGermanUrbanLoader().download(tmp_path / "raw")
+        assert not list((tmp_path / "raw").iterdir())
+
+    def test_broken_chunked_transfer_raises_clearly(self, tmp_path, monkeypatch):
+        class _Truncated(_Response):
+            def read(self, *args):
+                raise http.client.IncompleteRead(b"partial")
+
+        monkeypatch.setattr(mod.urllib.request, "urlopen", lambda url, timeout: _Truncated(b""))
+        with pytest.raises(RuntimeError, match="IncompleteRead|partial"):
             DlrGermanUrbanLoader().download(tmp_path / "raw")
         assert not list((tmp_path / "raw").iterdir())
 

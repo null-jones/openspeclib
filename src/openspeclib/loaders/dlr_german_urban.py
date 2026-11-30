@@ -21,13 +21,17 @@ within each class; the last name of every class lacks its closing bracket in
 the header (``rtil   [588``). ``original_id`` keeps the name verbatim and the
 local id is ``{code}_{index}``.
 
-What the spectra are (Zenodo record description; Jilge et al. 2017, Sensors
-17(8), 1826, section 2): single image pixels of spectrally pure urban surface
-materials picked from HyMap airborne imaging-spectrometer scenes of Dresden
-(18 May 1999, 1 August 2000, 20 July 2003), Potsdam (18 May 1999) and Munich
-(17 and 25 June 2007), converted from radiance to surface reflectance
-(ATCOR-4 atmospheric correction with nadir normalisation for the Munich
-data). The library does not record per spectrum which scene a pixel comes
+What the spectra are (Zenodo record description): single image pixels of
+spectrally pure urban surface materials picked from HyMap airborne
+imaging-spectrometer scenes of Dresden (18 May 1999, 1 August 2000, 20 July
+2003), Potsdam (18 May 1999) and Munich (17 and 25 June 2007). Every scene
+was converted from radiance to surface reflectance: the 1999 Dresden and
+Potsdam scenes by empirical line calibration to ASD field spectra of ground
+targets, the 2000 and 2003 Dresden scenes by a MODTRAN-based atmospheric
+correction followed by an empirical line step (Heiden et al. 2007, Remote
+Sensing of Environment 111(4), section 2), and the Munich scenes by ATCOR-4
+with nadir normalisation (Jilge et al. 2017, Sensors 17(8), 1826, section
+2.1). The library does not record per spectrum which scene a pixel comes
 from. The header states ``reflectance scale factor = 1.0`` and the values are
 fractions (0-0.98), so nothing is rescaled; the divisor 1 is recorded.
 
@@ -42,6 +46,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import logging
 import os
 import re
@@ -142,12 +147,15 @@ COLLECTION = CollectionInfo(
 # ``extra["geometry_rule"]``.
 GEOMETRY = Geometry.HEMISPHERICAL_DIRECTIONAL
 GEOMETRY_RULE = (
-    "hemispherical_directional: each spectrum is one pixel of HyMap airborne imaging "
-    "spectroscopy data (Zenodo 10.5281/zenodo.12192460 description) converted from radiance "
-    "to surface reflectance by atmospheric correction (for Munich ATCOR-4 with nadir "
-    "normalisation, Jilge et al. 2017, Sensors 17:1826, sec. 2.2) of sunlit scenes: sun and sky "
-    "(hemispherical) illumination viewed by a narrow-IFOV sensor is an HDRF "
-    "(Schaepman-Strub et al. 2006, case 7), as for satellite surface-reflectance pixels"
+    "hemispherical_directional: each spectrum is one pixel of sunlit HyMap airborne imaging "
+    "spectroscopy scenes (Zenodo 10.5281/zenodo.12192460 description) converted from radiance "
+    "to surface reflectance: Dresden and Potsdam 1999 by empirical line calibration to ASD "
+    "field spectra of ground targets, Dresden 2000 and 2003 by MODTRAN-based atmospheric "
+    "correction plus an empirical line step (Heiden et al. 2007, Remote Sens. Environ. "
+    "111:537, sec. 2), Munich 2007 by ATCOR-4 with nadir normalisation (Jilge et al. 2017, "
+    "Sensors 17:1826, sec. 2.1). Sun and sky (hemispherical) illumination viewed by a "
+    "narrow-IFOV sensor is an HDRF (Schaepman-Strub et al. 2006, case 7), as for satellite "
+    "surface-reflectance pixels"
 )
 
 INSTRUMENT = "HyMap airborne imaging spectrometer (HyVista)"
@@ -319,7 +327,12 @@ def _download_file(url: str, dest: Path, size: int, md5: str) -> None:
                 raise RuntimeError(
                     f"Download of {url} failed: HTTP {exc.code} {exc.reason}"
                 ) from exc
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                OSError,
+                http.client.HTTPException,
+            ) as exc:
                 raise RuntimeError(f"Download of {url} failed: {exc}") from exc
         if written != size:
             raise RuntimeError(f"{dest.name}: downloaded {written} bytes, expected {size}")
@@ -353,12 +366,13 @@ class DlrGermanUrbanLoader(BaseLoader):
     """Loader for the DLR German image spectral library of urban surface materials."""
 
     def __init__(self) -> None:
-        """Initialise the loader's error counter."""
+        """Initialise the loader's error counter and id register."""
         self._fatal_errors = 0
+        self._seen_ids: dict[str, str] = {}
 
     @property
     def fatal_error_count(self) -> int:
-        """Number of spectra rejected (unknown class, inconsistent labels, bad name)."""
+        """Number of spectra rejected (unknown class, inconsistent labels, bad or repeated name)."""
         return self._fatal_errors
 
     def source_name(self) -> str:
@@ -418,6 +432,7 @@ class DlrGermanUrbanLoader(BaseLoader):
                 lists of the wrong length).
         """
         self._fatal_errors = 0
+        self._seen_ids = {}
         header_path = source_dir / HEADER_FILE
         lut_path = source_dir / LUT_FILE
         for path in (header_path, lut_path):
@@ -527,6 +542,18 @@ class DlrGermanUrbanLoader(BaseLoader):
             self._fatal_errors += 1
             return None
         code, index, closed = parsed
+        local_id = f"{code}_{index}"
+        if local_id in self._seen_ids:
+            logger.error(
+                "Spectrum %d: name %r gives the id %r, already used by %r",
+                row,
+                name,
+                local_id,
+                self._seen_ids[local_id],
+            )
+            self._fatal_errors += 1
+            return None
+        self._seen_ids[local_id] = name
         info = lut.get(code)
         mapping = CLASS_CATEGORIES.get(code)
         if info is None or mapping is None:
@@ -581,7 +608,7 @@ class DlrGermanUrbanLoader(BaseLoader):
             if k
         ]
         return SpectrumRecord(
-            id=spectrum_id(COLLECTION_ID, f"{code}_{index}"),
+            id=spectrum_id(COLLECTION_ID, local_id),
             collection=COLLECTION_ID,
             original_id=name,
             name=f"{description} ({code} {index})",
