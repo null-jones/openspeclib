@@ -9,6 +9,7 @@ on:
       - 'schemas/format-v1/**'
       - 'src/openspeclib/validation_allowlist.json'
       - '.github/workflows/deploy-viewer.yml'
+      - 'scripts/check_data_host.sh'
   workflow_dispatch:
 
 permissions:
@@ -45,7 +46,22 @@ jobs:
           if [ -z "$version" ]; then echo "::error::OPENSPECLIB_VERSION not found"; exit 1; fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
+      # With the repository variable DATA_BASE_URL set (the R2 data host, see
+      # docs/publishing.md), the viewer reads the release from there and the
+      # data is not bundled into the site. Without it, the release files are
+      # bundled under data/ and served by GitHub Pages.
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Check the data host serves this release
+        if: vars.DATA_BASE_URL != ''
+        run: scripts/check_data_host.sh "${{ vars.DATA_BASE_URL }}" "${STEPS_TAG#v}" "${{ steps.pages.outputs.origin }}"
+        env:
+          STEPS_TAG: ${{ steps.release.outputs.tag }}
+
       - name: Download release data
+        if: vars.DATA_BASE_URL == ''
         working-directory: viewer/public/data
         run: |
           gh release download "${{ steps.release.outputs.tag }}" \
@@ -70,6 +86,8 @@ jobs:
       - name: Build
         working-directory: viewer
         run: npm run build
+        env:
+          VITE_DATA_BASE_URL: ${{ vars.DATA_BASE_URL }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

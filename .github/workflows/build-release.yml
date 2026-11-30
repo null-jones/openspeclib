@@ -207,3 +207,13 @@ jobs:
             library/checksums.txt
           draft: false
           prerelease: false
+
+  # Copy the release to the R2 bucket the viewer reads from. Skipped until R2
+  # is configured (docs/publishing.md, "R2 data host").
+  publish-r2:
+    needs: build
+    if: vars.R2_BUCKET != ''
+    uses: ./.github/workflows/publish-r2.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets: inherit

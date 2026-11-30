@@ -157,8 +157,40 @@ describe.skipIf(!available)('HTTP Range reads', () => {
     close();
     expect(spectrum.values.length).toBeGreaterThan(100);
     expect(again.values).toEqual(spectrum.values);
+    const log = (await serverLog()).slice(before);
+    // The size check (a gzip HEAD fails it), then one plain GET of the whole (gzip) file; nothing more.
+    expect(log.map((l) => [l.method, l.range])).toEqual([
+      ['HEAD', 'bytes=0-'],
+      ['GET', null],
+    ]);
+  }, 120_000);
+
+  test('a host whose HEAD lacks Content-Length (Cloudflare) makes DuckDB read the whole file', async () => {
+    // In Chrome that whole-file read comes from the HTTP cache, truncated to the 1-byte
+    // Range response DuckDB requested first ("too small to be a Parquet file").
+    const before = (await serverLog()).length;
+    const { engine, close } = await browserRuntimeDuckDB({ filesystem: DUCKDB_FILESYSTEM });
+    const source = { key: 'http', fileRefs: { [FILE]: `${base}/cloudflare/${FILE}?v=cf-broken` } } as unknown as DataSource;
+    await fetchSpectra(engine, [record], new Map([['http', source]]));
+    close();
     const log = (await serverLog()).slice(before).filter((l) => l.method === 'GET');
-    // The 4-byte check, then one plain GET of the whole (gzip) file; nothing more.
-    expect(log.map((l) => l.range)).toEqual(['bytes=-4', null]);
+    expect(log.some((l) => l.range === null && l.bytes === statSync(join(DATA, FILE)).size)).toBe(true);
+  }, 120_000);
+
+  test('on such a host the file is downloaded once by the viewer and read from memory', async () => {
+    const before = (await serverLog()).length;
+    const { checked, close } = await browserRuntimeDuckDB({ filesystem: DUCKDB_FILESYSTEM });
+    const source = { key: 'http', fileRefs: { [FILE]: `${base}/cloudflare/${FILE}?v=cf-fallback` } } as unknown as DataSource;
+    const sources = new Map([['http', source]]);
+    const [spectrum] = await fetchSpectra(checked, [record], sources);
+    const [again] = await fetchSpectra(checked, [record], sources);
+    close();
+    expect(spectrum.values.length).toBeGreaterThan(100);
+    expect(again.values).toEqual(spectrum.values);
+    const log = (await serverLog()).slice(before);
+    expect(log.map((l) => [l.method, l.range])).toEqual([
+      ['HEAD', 'bytes=0-'],
+      ['GET', null],
+    ]);
   }, 120_000);
 });

@@ -1,0 +1,125 @@
+name: Publish Release Data to R2
+
+# Copies a GitHub Release's files to the Cloudflare R2 bucket the viewer reads
+# from, under v<version>/, and checks the public URL serves them for Range
+# reads. Runs at the end of build-release.yml, or by hand for an existing
+# release. Setup: docs/publishing.md, "R2 data host".
+#
+# Needs repository secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# and repository variables R2_BUCKET, DATA_BASE_URL.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.2.0); its GitHub Release must exist"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.2.0); its GitHub Release must exist"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-r2-${{ inputs.version }}
+      cancel-in-progress: false
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      DATA_BASE_URL: ${{ vars.DATA_BASE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_DEFAULT_REGION: auto
+      # R2 does not take every checksum newer AWS CLI versions send by default.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check configuration
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$R2_ACCOUNT_ID" ] || missing="$missing secret:R2_ACCOUNT_ID"
+          [ -n "$AWS_ACCESS_KEY_ID" ] || missing="$missing secret:R2_ACCESS_KEY_ID"
+          [ -n "$AWS_SECRET_ACCESS_KEY" ] || missing="$missing secret:R2_SECRET_ACCESS_KEY"
+          [ -n "$R2_BUCKET" ] || missing="$missing variable:R2_BUCKET"
+          [ -n "$DATA_BASE_URL" ] || missing="$missing variable:DATA_BASE_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::R2 is not configured; missing:$missing (see docs/publishing.md)"
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Version '$VERSION' is not semver (no leading v)"
+            exit 1
+          fi
+
+      - name: Download and verify the release files
+        run: |
+          mkdir release
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release
+          cd release
+          sha256sum --check --strict checksums.txt
+          # Every file uploaded must be covered by checksums.txt.
+          for f in *; do
+            [ "$f" = checksums.txt ] && continue
+            grep -qE "^[0-9a-f]{64} [ *]$f\$" checksums.txt || { echo "::error::$f is not in checksums.txt"; exit 1; }
+          done
+          ls -l
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # checksums.txt goes up last, so its presence marks a complete upload.
+      # A release that is already complete is never overwritten: published
+      # URLs must keep returning the same bytes. A partial upload is redone.
+      - name: Check the bucket for this release
+        id: existing
+        run: |
+          if aws s3 cp "s3://$R2_BUCKET/v$VERSION/checksums.txt" remote-checksums.txt --only-show-errors 2>/dev/null; then
+            if cmp -s remote-checksums.txt release/checksums.txt; then
+              echo "::notice::v$VERSION is already in R2 with the same checksums; not uploading again"
+              echo "complete=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::v$VERSION is already in R2 with different checksums. Published files are never replaced; publish a new version."
+              exit 1
+            fi
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload to R2
+        if: steps.existing.outputs.complete != 'true'
+        working-directory: release
+        run: |
+          upload() {
+            local file="$1" type
+            case "$file" in
+              *.parquet) type=application/vnd.apache.parquet ;;
+              *.csv) type="text/csv; charset=utf-8" ;;
+              *.json) type=application/json ;;
+              *.txt) type="text/plain; charset=utf-8" ;;
+              *) type=application/octet-stream ;;
+            esac
+            echo "Uploading $file ($type)"
+            # Versioned paths never change, so caches may keep them for good.
+            aws s3 cp "$file" "s3://$R2_BUCKET/v$VERSION/$file" --only-show-errors \
+              --content-type "$type" --cache-control "public, max-age=31536000, immutable"
+          }
+          for f in *; do
+            [ "$f" = checksums.txt ] || upload "$f"
+          done
+          upload checksums.txt
+
+      - name: Check the public URL serves Range reads
+        run: scripts/check_data_host.sh "$DATA_BASE_URL" "$VERSION"
