@@ -28,6 +28,7 @@ LOADERS = {
     "ecosis": "openspeclib.loaders.ecosis:EcosisLoader",
     "ossl": "openspeclib.loaders.ossl:OsslLoader",
     "dlr_german_urban": "openspeclib.loaders.dlr_german_urban:DlrGermanUrbanLoader",
+    "madlib": "openspeclib.loaders.madlib:MadlibLoader",
 }
 
 

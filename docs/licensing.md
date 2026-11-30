@@ -49,6 +49,7 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `bishop` (not released) | `LicenseRef-Bishop-NonCommercial` | Non-commercial use only, with citation |
 | `ossl` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 |
 | `dlr_german_urban` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Zenodo record licence) |
+| `madlib` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (the licence of the MADLib compilation on 4TU.ResearchData). Its 13 source datasets are datasets of the collection, each with its own citation; MADLib does not restate their original licences, so each dataset's `license_note` says so |
 
 ## EcoSIS: per-dataset licences
 

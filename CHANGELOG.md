@@ -12,6 +12,7 @@ Two version numbers are involved:
 ### Added
 
 - Loader for the DLR German image spectral library of urban surface materials (`dlr_german_urban`, Zenodo record 12192460, CC BY 4.0): 5,102 HyMap image spectra of roofing, pavement, soil, vegetation and water from Dresden, Potsdam and Munich, downloaded with MD5 verification and read with the ENVI reader. Not in releases yet.
+- Loader for MADLib, the MArine Debris hyperspectral reference Library collection (`madlib`, 4TU.ResearchData, CC BY 4.0; not in releases): one spectrum per sample (mean with standard deviation, or single), 2,680 spectra from 13 source datasets, with geometry from each sample's setup metadata and its polymer, weathering and aqueous state in `extra`.
 
 ## [0.2.0] - 2026-10-30
 

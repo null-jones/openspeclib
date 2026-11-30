@@ -8,6 +8,7 @@ export const COLLECTION_SHORT_LABELS: Record<string, string> = {
   ecosis: 'EcoSIS',
   ossl: 'OSSL',
   dlr_german_urban: 'DLR urban',
+  madlib: 'MADLib',
 };
 
 /** Display name of a collection: a known short label, else the footer title, else the id. */
