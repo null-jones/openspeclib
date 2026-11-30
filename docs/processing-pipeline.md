@@ -26,6 +26,7 @@ openspeclib download --source <source> --target raw/<source>
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
+| `ghisa` | `ghisa` | NASA Earthdata / LP DAAC (Earthdata login) | no: place the four product files in the target directory; `download` lists them |
 
 Downloads skip files that are already complete, so a re-run fetches only what is missing. The EcoSIS downloader retries rate limits and server errors, and never leaves a partial bundle; see [ecosis-curation.md](ecosis-curation.md#download).
 
@@ -106,6 +107,19 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### GHISA (`ghisa`, not in releases)
+
+The USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops, from NASA LP DAAC. LP DAAC needs an Earthdata login, so the four files are placed by hand; `openspeclib download --source ghisa` checks they are there and otherwise lists them with their product pages. Each file is a dataset: `GHISACONUS` (EO-1 Hyperion, conterminous US, 2008–2015), `GHISACASIA_Hyperion` (EO-1 Hyperion, Uzbekistan, three 2007 scenes), `GHISACASIA_Spectroradiometer` (field ASD spectra, Uzbekistan, 2006–2007) and `GHISACCVDESIS` (DESIS on the ISS, California's Central Valley, August 2021–2023). Reading the `.xlsx` files needs `openpyxl` (in the `build` and `dev` extras). The evidence for each point below is quoted in `src/openspeclib/loaders/ghisa.py`.
+
+- **Scale.** Hyperion and DESIS values are percent surface reflectance (GHISACONUS processing code multiplies by 100; GHISACASIA ATBD "surface reflectance (%)"; GHISACCVDESIS user guide "percent surface reflectance (0-100%)") and are divided by 100. The ASD spectra are already fractions and are not rescaled. Every spectrum is checked against its product's scale, and a mismatch fails the ingest.
+- **Wavelengths.** GHISACONUS column labels (`X427` …) and the ASD and DESIS wavelength rows are kept as published (nm). The GHISACASIA Hyperion sheets name Hyperion band numbers; these become the nominal band centres from GHISA's own processing code (the rounded centres are exactly the GHISACONUS labels), with the band numbers in `extra.hyperion_bands`.
+- **Missing and invalid bands.** `NA` and blank cells are NaN (`extra.source_missing_band_count`); in GHISACONUS these are the noisy bands the ATBD removed. ASD values of exactly 0 are fills (runs over whole detector ranges and water bands) and are masked. After scaling, values outside the reflectance warning window (−0.05 to 1.2) are masked: ASD water-absorption spikes and DESIS edge bands at 403–410 nm overcorrected to −73 %. `extra.masked_bands` lists each masked band with its source value.
+- **Geometry.** Hyperion and DESIS pixels are surface reflectance of sunlit ground seen from orbit: `hemispherical_directional`, with the reason in `extra.geometry_rule`. The GHISACASIA documents do not describe the ASD foreoptic or illumination, so the ASD spectra are `unknown`.
+- **Processing.** GHISACONUS spectra are flagged `smoothed` (3-band moving average); the ASD spectra `resampled` (1 nm averaged to 10 nm).
+- **Material.** Crops are `vegetation` with the source's crop label as the name. The DESIS `fallow` and `other` classes are land-cover classes of the Cropland Data Layer, not crops, and are `other` with the class in `material_subcategory`.
+- **Metadata in `extra`.** Crop label, growth stage and FAO agroecological zone (GHISACONUS), Hyperion scene id, study area and plot id, ASD day of year and corrected plot id, coordinates as `latitude`/`longitude`. The 2007 ASD sheets give UTM metres under `Lat`/`Long` without a zone; they are kept as `utm_northing_m`/`utm_easting_m`.
+- **Left out.** One ASD column (`Cotton_Reflectance_Kuva_2006` column BI) has no `Reflectance` header and no usable spectrum; columns like it are excluded, and the dataset and collection are marked `subset`.
 
 ## 3. Combine
 

@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- GHISA loader (`ghisa`, not included in the release data): the USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops from NASA LP DAAC, one dataset per product file: GHISACONUS (EO-1 Hyperion, 6,988 spectra), GHISACASIA Hyperion (1,257) and ASD spectroradiometer (360 of 361; one headerless broken column left out), and GHISACCVDESIS (DESIS, 1,351); 9,956 spectra in all. Files are placed by hand (Earthdata login). Reading the `.xlsx` products needs `openpyxl`, added to the `build` and `dev` extras.
+
 ## [0.2.0] - 2026-10-30
 
 The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, [RFC 0001](docs/rfcs/0001-format-v1.md)). It also fixes data errors present in every earlier release, so users of v0.0.x releases should switch rather than keep the old files. The release holds 29,669 spectra: USGS Spectral Library Version 7 (2,457), ECOSTRESS (3,451) and a curated EcoSIS collection (23,761).

@@ -1,0 +1,11 @@
+Global Hyperspectral Imaging Spectral-library of Agricultural-crops (GHISA),,,,,,,,,,,,,,,,,,
+Hyperspectral library of agricultural crops: Corn, Cotton, Rice, Soybean, and Winter Wheat ,,,,,,,,,,,,,,,,,,
+Country: USA,,,,,,,,,,,,,,,,,,
+Instrument: EO-1 Hyperion,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,
+UniqueID,Country,AEZ,Image,Month,Year,jd,long,lat,Crop,Stage,X427,X437,X447,X912,X915,X925,X1003,X2355
+1466,USA,7,EO1H0440332012234110KD_SGS_01,8,2012,234,-121.663419,38.534516,corn,Critical,NA,17.72402206,16.10569587,45.10213,45.61209,NA,46.20118,12.50031
+2001,USA,9,EO1H0290292011253110K1_PF2_01,9,2011,253,-97.112233,37.221144,winter_wheat,Emerge_VEarly,NA,8.5,9.1,22.3,NA,NA,23.75,15.0
+3005,USA,7,EO1H0440332012239110KE_PF1_01,8,2012,239,-121.634945,38.527491,rice,Early_Mid,NA,17.6994692,15.69562175,40.2,40.9,NA,41.33,10.1
+,,,,,,,,,,,,,,,,,,

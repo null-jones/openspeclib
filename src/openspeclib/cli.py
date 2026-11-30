@@ -27,6 +27,7 @@ LOADERS = {
     "bishop": "openspeclib.loaders.bishop:BishopLoader",
     "ecosis": "openspeclib.loaders.ecosis:EcosisLoader",
     "ossl": "openspeclib.loaders.ossl:OsslLoader",
+    "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
 }
 
 

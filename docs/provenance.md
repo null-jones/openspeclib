@@ -8,7 +8,7 @@ To read the footer, see [reading.md](reading.md); for licence terms, see [licens
 
 When you publish results that use OpenSpecLib data, cite:
 
-1. **the source of each spectrum**: the collection's `citation`, and for EcoSIS and OSSL the dataset's `citation` (the row's `dataset_id` keys into the footer `datasets`);
+1. **the source of each spectrum**: the collection's `citation`, and for EcoSIS, OSSL and GHISA the dataset's `citation` (the row's `dataset_id` keys into the footer `datasets`);
 2. **OpenSpecLib**, using [CITATION.cff](../CITATION.cff), if you used the format, the tools or the converted files.
 
 `openspeclib export` writes a README next to exported data that lists the citations and licences of exactly the spectra exported.
@@ -70,8 +70,9 @@ What OpenSpecLib changed, and why each package is included, sampled or excluded:
 | `asu_tes` | ASU Thermal Emission Spectral Library, Arizona State University | `LicenseRef-ASU-TES-ResearchUse`: freely available for research use with citation | Christensen, P.R., et al., 2000, A thermal emission spectral library of rock-forming minerals: Journal of Geophysical Research, 105(E4), 9735–9739. https://doi.org/10.1029/1999JE001138 |
 | `bishop` | Bishop Spectral Library, SETI Institute | `LicenseRef-Bishop-NonCommercial`: non-commercial use with citation | Bishop, J.L., Lane, M.D., Dyar, M.D., and Brown, A.J., 2008, Clay Minerals, 43, 35–54. https://doi.org/10.1180/claymin.2008.043.1.03 |
 | `ossl` | Open Soil Spectral Library, Soil Spectroscopy for Global Good (L0 v1.2) | `CC-BY-4.0` | Sanderman, J., et al. (2024). Open Soil Spectral Library (OSSL). PLOS ONE, 19(1): e0296545. https://doi.org/10.1371/journal.pone.0296545 |
+| `ghisa` | Global Hyperspectral Imaging Spectral-library of Agricultural crops (GHISA) V001, U.S. Geological Survey via NASA LP DAAC | `LicenseRef-NASA-EOSDIS-Open`: openly shared, without restriction (EOSDIS Data Use and Citation Guidance) | One per product: Thenkabail & Aneece (2019), GHISACONUS, https://doi.org/10.5067/Community/GHISA/GHISACONUS.001; Mariotto, Thenkabail & Aneece (2020), GHISACASIA, https://doi.org/10.5067/Community/GHISA/GHISACASIA.001; Aneece et al. (2026), GHISACCVDESIS, https://doi.org/10.5067/Community/GHISA/GHISACCVDESIS.001 |
 
-RELAB, ASU TES and Bishop files are placed by hand, so their collections are marked `subset`. OSSL's contributing soil libraries (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS and others) are datasets of the collection. OSSL MIR spectra are decadic absorbance derived from reflectance, flagged `absorbance_from_reflectance` in `measurement_processing`. The full citations are in each loader's footer metadata in `src/openspeclib/loaders/`.
+RELAB, ASU TES and Bishop files are placed by hand, so their collections are marked `subset`. OSSL's contributing soil libraries (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS and others) are datasets of the collection. OSSL MIR spectra are decadic absorbance derived from reflectance, flagged `absorbance_from_reflectance` in `measurement_processing`. Each GHISA product file is a dataset with its product's DOI and citation; what OpenSpecLib changed (percent divided by 100, Hyperion band numbers mapped to wavelengths, missing and invalid bands set to NaN, one broken ASD column left out) is described in [processing-pipeline.md](processing-pipeline.md#ghisa-ghisa-not-in-releases). The full citations are in each loader's footer metadata in `src/openspeclib/loaders/`.
 
 ## Releases up to v0.0.7
 

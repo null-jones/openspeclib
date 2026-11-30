@@ -48,6 +48,7 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `asu_tes` (not released) | `LicenseRef-ASU-TES-ResearchUse` | Free for research use with citation |
 | `bishop` (not released) | `LicenseRef-Bishop-NonCommercial` | Non-commercial use only, with citation |
 | `ossl` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 |
+| `ghisa` (not released) | `LicenseRef-NASA-EOSDIS-Open` | LP DAAC: each product "is openly shared, without restriction, in accordance with the EOSDIS Data Use and Citation Guidance". Cite the product's DOI (the dataset `citation`). |
 
 ## EcoSIS: per-dataset licences
 
