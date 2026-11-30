@@ -54,10 +54,20 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
+      # CORS is checked for the origin visitors load the site from. GitHub
+      # reports the Pages origin as http:// when it does not terminate TLS
+      # itself (a custom domain behind Cloudflare), so it is upgraded to
+      # https://; the VIEWER_ORIGIN variable overrides it.
       - name: Check the data host serves this release
         if: vars.DATA_BASE_URL != ''
-        run: scripts/check_data_host.sh "${{ vars.DATA_BASE_URL }}" "${STEPS_TAG#v}" "${{ steps.pages.outputs.origin }}"
+        run: |
+          origin="${VIEWER_ORIGIN:-${PAGES_ORIGIN/#http:\/\//https://}}"
+          echo "Checking CORS for $origin"
+          scripts/check_data_host.sh "$DATA_BASE_URL" "${STEPS_TAG#v}" "$origin"
         env:
+          DATA_BASE_URL: ${{ vars.DATA_BASE_URL }}
+          VIEWER_ORIGIN: ${{ vars.VIEWER_ORIGIN }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
           STEPS_TAG: ${{ steps.release.outputs.tag }}
 
       - name: Download release data

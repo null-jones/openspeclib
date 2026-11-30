@@ -79,15 +79,21 @@ To publish an existing release (for example the first one after this setup, or a
    ]
    ```
 
-   The localhost origins are for `npm run dev` (5173) and `scripts/deploy_local.sh` (4173) with `VITE_DATA_BASE_URL` set; leave them out if you do not need them.
-4. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to the `openspeclib-data` bucket only. Copy the **Access Key ID** and **Secret Access Key** (shown once) and the **account ID** (in the endpoint `https://<account id>.r2.cloudflarestorage.com`).
-5. **GitHub configuration.** In the repository, **Settings → Secrets and variables → Actions**:
-   - secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`;
-   - variables: `R2_BUCKET` (`openspeclib-data`) and `DATA_BASE_URL` (`https://data.elliej.dev`, no trailing slash).
-6. **Upload the current release:** **Actions → Publish Release Data to R2 → Run workflow** with the version the viewer serves (`OPENSPECLIB_VERSION`).
-7. **Redeploy the viewer:** **Actions → Deploy Viewer to GitHub Pages → Run workflow**. With `DATA_BASE_URL` set, the deployment first runs `scripts/check_data_host.sh` (including CORS for the site's origin), then builds the viewer with `VITE_DATA_BASE_URL` and no longer bundles the data into the site.
+   The localhost origins are for `npm run dev` (5173) and `scripts/deploy_local.sh` (4173) with `VITE_DATA_BASE_URL` set; leave them out if you do not need them. The policy allows only `https://elliej.dev`, so the site must not be reachable over plain `http://`: in Cloudflare, turn on **SSL/TLS → Edge Certificates → Always Use HTTPS**. A visitor on `http://elliej.dev` would otherwise be refused by CORS.
+4. **No security challenges on the data host.** Cloudflare's bot protection must never challenge requests to the data host. The viewer's `fetch` and DuckDB requests, DuckDB or Python reading the data, and the workflows' checks from GitHub's runners cannot solve a challenge; a challenged request fails with `403` and `cf-mitigated: challenge`.
+   - **Bot Fight Mode** (**Security → Bots**) is zone-wide and, on the Free plan, cannot be skipped for one host: turn it **off**. It challenged GitHub's runners (`curl`, Microsoft ASN) on the first publish. Turn off **Block AI bots** there as well if it is on.
+   - On a paid plan with Super Bot Fight Mode instead, or for any other security feature (managed rules, custom rules, Security Level, Browser Integrity Check), add a WAF custom rule (**Security → WAF → Custom rules**) with expression `(http.host eq "data.elliej.dev")`, action **Skip**, skipping every component offered, placed first.
 
-Check a host by hand at any time; it fails on missing `Content-Length`, gzip-encoded responses, broken Range requests or missing CORS:
+   If a check fails with `cf-mitigated: challenge`, `scripts/check_data_host.sh` prints the `cf-ray`; **Security → Events** shows which feature issued the challenge.
+5. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to the `openspeclib-data` bucket only. Copy the **Access Key ID** and **Secret Access Key** (shown once) and the **account ID** (in the endpoint `https://<account id>.r2.cloudflarestorage.com`). A token created elsewhere (**My Profile → API Tokens**) shows only a token value; for one with R2 permissions, the Access Key ID is the token's id (`result.id` from the `tokens/verify` API) and the Secret Access Key is the SHA-256 hash of the token value.
+6. **GitHub configuration.** In the repository, **Settings → Secrets and variables → Actions**:
+   - secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`;
+   - variables: `R2_BUCKET` (`openspeclib-data`) and `DATA_BASE_URL` (`https://data.elliej.dev`, no trailing slash);
+   - optional variable `VIEWER_ORIGIN`: the origin the viewer is served from, for the deployment's CORS check. Without it the check uses the GitHub Pages origin, upgraded to `https://` (GitHub reports `http://` for a custom domain whose HTTPS Cloudflare provides).
+7. **Upload the current release:** **Actions → Publish Release Data to R2 → Run workflow** with the version the viewer serves (`OPENSPECLIB_VERSION`).
+8. **Redeploy the viewer:** **Actions → Deploy Viewer to GitHub Pages → Run workflow**. With `DATA_BASE_URL` set, the deployment first runs `scripts/check_data_host.sh` (including CORS for the site's origin), then builds the viewer with `VITE_DATA_BASE_URL` and no longer bundles the data into the site.
+
+Check a host by hand at any time; it fails on missing `Content-Length`, gzip-encoded responses, broken Range requests, security challenges or missing CORS:
 
 ```bash
 scripts/check_data_host.sh https://data.elliej.dev 0.2.0 https://elliej.dev
@@ -152,6 +158,7 @@ The hand-written per-source cards that described the older standalone re-uploads
 ## If something goes wrong
 
 - **The R2 upload failed:** fix the cause (often a missing secret or variable; the job names it) and run **Actions → Publish Release Data to R2** for the version. A partial upload is redone; a complete one is left as it is.
+- **The R2 check failed with `HEAD answered 403` and `cf-mitigated: challenge`:** Cloudflare's bot protection challenged the runner. See "R2 data host", step 4, then re-run **Publish Release Data to R2**; the files are already uploaded, so it only re-runs the check.
 - **A data error in a published release:** do not replace assets, the R2 folder or the Hugging Face folder. Fix it, publish a new patch release, and say in the changelog what was wrong and which versions are affected.
 - **The Hugging Face upload failed:** the script uploads everything in one commit, so a failed upload leaves nothing behind. Run it again. If the commit succeeded but creating the tag failed, the script will refuse a re-run (the folder exists); create the tag `v<version>` on that commit by hand in the Hugging Face web interface or with `huggingface_hub`.
 - **Zenodo did not archive the release:** check that the integration is still switched on for the repository, and look at the webhook deliveries in the GitHub repository settings. A missed release can be archived by a manual upload to the same Zenodo record as a new version.

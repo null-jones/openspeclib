@@ -60,8 +60,13 @@ details() {
     body="$(curl -sS --max-time 60 -H 'Range: bytes=0-511' "$2" 2>&1 | head -c 512 | tr -s '\r\n\t ' ' ' |
         sed -E 's/<[^>]*>/ /g; s/ +/ /g' | cut -c1-300)"
     [[ -n "$body" ]] && echo "        GET body: $body"
+    if grep -q '^cf-mitigated:' <<<"$1" || [[ "$body" == *"Just a moment"* ]]; then
+        challenged=1
+    fi
     return 0
 }
+
+challenged=0
 
 origin_args=()
 [[ -n "$ORIGIN" ]] && origin_args=(-H "Origin: $ORIGIN")
@@ -131,6 +136,18 @@ for file in "${files[@]}"; do
 
     [[ $failures -eq $before ]] && echo "  ok: $length bytes, Range reads work"
 done
+
+if [[ $challenged -eq 1 ]]; then
+    cat <<'HINT'
+
+Cloudflare challenged these requests (cf-mitigated / "Just a moment..."). The viewer's
+fetch and DuckDB requests, and any script, cannot solve a challenge, so the data host
+must never issue one. Look up the cf-ray in the Cloudflare dashboard (Security -> Events)
+to see which feature did. Bot Fight Mode cannot be skipped on the Free plan: turn it off
+(Security -> Bots). Otherwise add a WAF custom rule that skips security for the data host.
+See docs/publishing.md, "R2 data host", step 4.
+HINT
+fi
 
 if [[ $failures -gt 0 ]]; then
     echo "$failures problem(s) found"
