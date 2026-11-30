@@ -39,8 +39,8 @@ Evidence for each mapping (the documents are on the LP DAAC product pages):
   axis in nm. GHISACASIA Hyperion sheets label columns with Hyperion band
   numbers (8-220); they are mapped to the nominal Hyperion band centres listed
   in GHISA's own processing code (the ``lambda`` table of
-  ``atm_corr_and_cloud_masking.txt``), whose rounded values are exactly the
-  GHISACONUS column labels. The band numbers are kept in
+  ``atm_corr_and_cloud_masking.txt``), which agree with the GHISACONUS column
+  labels to within half a nanometre. The band numbers are kept in
   ``extra["hyperion_bands"]``. ASD and DESIS sheets give wavelengths in nm.
 * **Missing bands.** GHISACONUS writes ``NA`` for the noisy bands the ATBD
   says were removed (933-963, 1114-1155, 1336-1498, 1780-2042 and 2365-2396
@@ -91,6 +91,8 @@ import datetime as _dt
 import logging
 import math
 import re
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterator, Sequence
@@ -265,8 +267,8 @@ GHISA_COLLECTION = CollectionInfo(
 # Nominal EO-1 Hyperion band centres (nm) of the 198 calibrated bands (8-57
 # VNIR, 77-224 SWIR), from the ``lambda`` table (in um) of GHISA's own GEE
 # atmospheric-correction code (GHISACONUS_V1_Codes.zip,
-# atm_corr_and_cloud_masking.txt). Rounded to integers they are exactly the
-# GHISACONUS column labels.
+# atm_corr_and_cloud_masking.txt). They agree with the GHISACONUS column labels
+# to within 0.5 nm (the labels round 640.5 up to X641 and 2395.5 down to X2395).
 HYPERION_BAND_CENTRES_NM: dict[int, float] = {
     8: 426.82, 9: 436.99, 10: 447.17, 11: 457.34, 12: 467.52, 13: 477.69, 14: 487.87,
     15: 498.04, 16: 508.22, 17: 518.39, 18: 528.57, 19: 538.74, 20: 548.92, 21: 559.09,
@@ -581,24 +583,43 @@ def _read_workbook(path: Path) -> list[tuple[str, list[list[Any]]]]:
 
     Raises:
         ImportError: If ``openpyxl`` is not installed.
+        GhisaFormatError: If the file is not a readable workbook (truncated,
+            corrupt, or a saved web page rather than the product file).
     """
     try:
         import openpyxl
+        from openpyxl.utils.exceptions import InvalidFileException
     except ImportError as exc:  # pragma: no cover - depends on the environment
         raise ImportError(
             "Reading the GHISA .xlsx products needs openpyxl. Install it with "
             "pip install 'openspeclib[build]' (or pip install openpyxl)."
         ) from exc
-    workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
-        sheets: list[tuple[str, list[list[Any]]]] = []
-        for sheet in workbook.worksheets:
-            rows = [list(row) for row in sheet.iter_rows(values_only=True)]
-            width = max((len(row) for row in rows), default=0)
-            sheets.append((str(sheet.title), [row + [None] * (width - len(row)) for row in rows]))
-        return sheets
-    finally:
-        workbook.close()
+        workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        try:
+            sheets: list[tuple[str, list[list[Any]]]] = []
+            for sheet in workbook.worksheets:
+                rows = [list(row) for row in sheet.iter_rows(values_only=True)]
+                width = max((len(row) for row in rows), default=0)
+                sheets.append(
+                    (str(sheet.title), [row + [None] * (width - len(row)) for row in rows])
+                )
+            return sheets
+        finally:
+            workbook.close()
+    except (
+        zipfile.BadZipFile,
+        zlib.error,
+        SyntaxError,  # XML parse errors (ElementTree and lxml)
+        InvalidFileException,
+        KeyError,
+        EOFError,
+    ) as exc:
+        raise GhisaFormatError(
+            f"{path.name}: not a readable .xlsx workbook ({type(exc).__name__}: {exc}); the "
+            "file may be truncated or corrupt, or a web page saved in its place. Download it "
+            "again from LP DAAC."
+        ) from exc
 
 
 def _column_letter(index: int) -> str:
@@ -751,10 +772,16 @@ def _iter_conus(path: Path) -> Iterator[_Spectrum]:
     if len(bands) < 2:
         raise GhisaFormatError(f"{path.name}: no band columns named like 'X427'")
     wavelengths = [w for _, w in bands]
-    for row in rows[header_index + 1 :]:
+    for line, row in enumerate(rows[header_index + 1 :], start=header_index + 2):
         if not any(cell.strip() for cell in row):
             continue
-        row = row + [""] * (len(header) - len(row))
+        # Every data row has exactly the header's cells. A shorter row is a
+        # cut-off file (e.g. an interrupted download), not missing bands.
+        if len(row) < len(header) or any(cell.strip() for cell in row[len(header) :]):
+            raise GhisaFormatError(
+                f"{path.name} line {line}: {len(row)} cells, the header has {len(header)}; "
+                "the file may be truncated. Download it again from LP DAAC."
+            )
         uid = row[col["UniqueID"]].strip()
         crop_raw = row[col["Crop"]].strip()
         stage_raw = row[col["Stage"]].strip()
@@ -1245,6 +1272,9 @@ class GhisaLoader(BaseLoader):
     def download(self, target_dir: Path) -> Path:
         """Check that the GHISA files have been placed in ``target_dir``.
 
+        Like the other manual-download loaders, this creates ``target_dir``
+        so the files can be placed there.
+
         Args:
             target_dir: Directory holding (or meant to hold) the four files,
                 directly or in a ``ghisa/`` subdirectory.
@@ -1256,6 +1286,7 @@ class GhisaLoader(BaseLoader):
             FileNotFoundError: If any file is missing; the message lists the
                 files, the Earthdata product pages and the target directory.
         """
+        target_dir.mkdir(parents=True, exist_ok=True)
         base = self._base_dir(target_dir)
         missing = [name for name in GHISA_FILES.values() if not (base / name).is_file()]
         if missing:

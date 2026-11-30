@@ -312,6 +312,24 @@ class TestConus:
         assert not any(k.startswith("ghisa:GHISACONUS_") for k in records)
         assert loader.fatal_error_count == 1
 
+    def test_truncated_file_is_fatal(self, ghisa_dir):
+        # An interrupted download cuts the last row short: its missing bands
+        # must not be written as NaN.
+        csv = ghisa_dir / GHISA_FILES["GHISACONUS"]
+        text = csv.read_text()
+        csv.write_text(text[: text.index("40.2,40.9,NA,41.33")])
+        loader, records = load(ghisa_dir)
+        assert "ghisa:GHISACONUS_3005" not in records
+        assert loader.fatal_error_count == 1
+
+    def test_trailing_empty_cells_are_accepted(self, ghisa_dir):
+        csv = ghisa_dir / GHISA_FILES["GHISACONUS"]
+        lines = csv.read_text().splitlines()
+        csv.write_text("\n".join(line + ",," for line in lines) + "\n")
+        loader, records = load(ghisa_dir)
+        assert loader.fatal_error_count == 0
+        assert "ghisa:GHISACONUS_3005" in records
+
 
 class TestCasiaHyperion:
     def test_band_numbers_map_to_hyperion_centres(self, ghisa_dir):
@@ -487,6 +505,52 @@ class TestMissingFilesAndDownload:
         assert "lpcloud-ghisaccvdesis-001" in message
         assert "Earthdata login" in message
         assert str(target) in message
+
+    @pytest.mark.parametrize(
+        "content",
+        [b"<html>Earthdata Login</html>", b"PK\x03\x04truncated"],
+        ids=["web-page", "truncated"],
+    )
+    def test_unreadable_workbook_is_fatal_not_a_crash(self, ghisa_dir, content):
+        (ghisa_dir / GHISA_FILES["GHISACASIA_Spectroradiometer"]).write_bytes(content)
+        loader, records = load(ghisa_dir)
+        assert loader.fatal_error_count == 1
+        assert "ghisa:GHISACONUS_1466" in records
+        assert "GHISACASIA_Spectroradiometer" not in loader.datasets()
+
+    def test_truncated_workbook_is_fatal_not_a_crash(self, ghisa_dir):
+        path = ghisa_dir / GHISA_FILES["GHISACCVDESIS"]
+        data = path.read_bytes()
+        path.write_bytes(data[: len(data) // 2])
+        loader, _ = load(ghisa_dir)
+        assert loader.fatal_error_count == 1
+
+    def test_cli_download_reports_missing_files_without_traceback(self, tmp_path):
+        from click.testing import CliRunner
+
+        from openspeclib.cli import main
+
+        target = tmp_path / "raw" / "ghisa"
+        result = CliRunner().invoke(
+            main, ["download", "--source", "ghisa", "--target", str(target)]
+        )
+        assert result.exit_code == 1
+        assert not isinstance(result.exception, FileNotFoundError)
+        assert "Traceback" not in result.output
+        assert "Earthdata login" in result.output
+        assert GHISA_FILES["GHISACONUS"] in result.output
+        assert target.is_dir()
+
+    def test_cli_download_succeeds_when_files_present(self, ghisa_dir):
+        from click.testing import CliRunner
+
+        from openspeclib.cli import main
+
+        result = CliRunner().invoke(
+            main, ["download", "--source", "ghisa", "--target", str(ghisa_dir)]
+        )
+        assert result.exit_code == 0, result.output
+        assert f"Data directory: {ghisa_dir}" in result.output
 
     def test_download_returns_directory_when_files_present(self, ghisa_dir):
         assert GhisaLoader().download(ghisa_dir) == ghisa_dir
