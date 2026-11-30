@@ -23,6 +23,7 @@ openspeclib download --source <source> --target raw/<source>
 | `ecostress` | `ecostress` | Hugging Face mirror of the JPL archive | yes |
 | `ecosis` | `ecosis` | EcoSIS API, one JSON bundle per curated package | yes |
 | `ossl` | `ossl` | Three compressed CSV tables on Google Cloud Storage | yes |
+| `dlr_german_urban` | `dlr_german_urban` | Zenodo record 12192460 (ENVI library `DLR.sli`/`DLR.hdr` and `lut.csv`), MD5-verified | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
@@ -106,6 +107,14 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### DLR German urban image library (`dlr_german_urban`, not in releases)
+
+- Image spectra: single HyMap pixels of urban surface materials from airborne scenes of Dresden, Potsdam and Munich, read from the ENVI library with the `openspeclib convert` ENVI reader. Wavelengths stay in `um` (113 bands, 0.455–2.449 µm; the source axis already leaves out the water-vapour regions, so there are no bad bands to mask). The header's `fwhm` (a uniform 0.015 µm) goes to `bandpass_fwhm`.
+- Reflectance: the header states `reflectance scale factor = 1.0` and the values are fractions, so they are not rescaled; `extra.source_reflectance_divisor` is 1. The loader fails if the data's median is not a fraction.
+- Geometry `hemispherical_directional`, instrument type `imaging_spectrometer`: atmospherically corrected pixels of sunlit scenes are hemispherical-directional reflectance factors, the rule used for satellite surface-reflectance pixels. `extra.geometry_rule` gives the evidence: the Zenodo record, Heiden et al. 2007 (empirical line calibration of the 1999 Dresden and Potsdam scenes, MODTRAN-based correction of the 2000 and 2003 Dresden scenes) and Jilge et al. 2017 (ATCOR-4 with nadir normalisation for Munich).
+- Material category from the GENLIB material group of each class code (Mineral → `soil`; Plastic, Ceramic, Metal → `man_made`; Vegetation; Water). The class code, its description and the three source label sets (`eagle_lcc`, `genlib_material_group`, `genlib_artificial_material_type`) are kept in `extra`. A spectrum whose header labels disagree with `lut.csv`, whose class is unknown, or whose name repeats another's id is rejected and fails the ingest.
+- `original_id` is the header's spectrum name verbatim (`rtil   [12]`; the last name of each class lacks its `]`, flagged `extra.source_name_missing_closing_bracket`); the local id is `{code}_{index}`. Spectra whose values are identical to others of the same class are all kept and list each other in `extra.identical_values_original_ids`. The scene (city and date) of a spectrum is not recorded in the source.
 
 ## 3. Combine
 

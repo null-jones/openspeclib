@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- Loader for the DLR German image spectral library of urban surface materials (`dlr_german_urban`, Zenodo record 12192460, CC BY 4.0): 5,102 HyMap image spectra of roofing, pavement, soil, vegetation and water from Dresden, Potsdam and Munich, downloaded with MD5 verification and read with the ENVI reader. Not in releases yet.
+
 ## [0.2.0] - 2026-10-30
 
 The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, [RFC 0001](docs/rfcs/0001-format-v1.md)). It also fixes data errors present in every earlier release, so users of v0.0.x releases should switch rather than keep the old files. The release holds 29,669 spectra: USGS Spectral Library Version 7 (2,457), ECOSTRESS (3,451) and a curated EcoSIS collection (23,761).

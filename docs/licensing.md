@@ -48,6 +48,7 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `asu_tes` (not released) | `LicenseRef-ASU-TES-ResearchUse` | Free for research use with citation |
 | `bishop` (not released) | `LicenseRef-Bishop-NonCommercial` | Non-commercial use only, with citation |
 | `ossl` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 |
+| `dlr_german_urban` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Zenodo record licence) |
 
 ## EcoSIS: per-dataset licences
 
