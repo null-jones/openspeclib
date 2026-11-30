@@ -19,7 +19,7 @@ In Format v1 each collection is one self-describing Apache Parquet file: one row
 - `src/openspeclib/convert/` — `openspeclib convert` (ENVI/CSV → Format v1) and `openspeclib export` (→ ENVI/CSV)
 - `src/openspeclib/loaders/` — one loader per source (usgs.py, ecostress.py, ecosis.py, ossl.py, relab.py, asu_tes.py, bishop.py), shared helpers in base.py. `usgs_geometry.py` holds the USGS geometry rules and their DS1035 evidence; `ecosis_datasets.json` is the EcoSIS inclusion/setup policy; `ecosis_scales.py` the EcoSIS scale inference and masking
 - `src/openspeclib/cli.py` — Click CLI: download, ingest, combine, validate, convert, export
-- `scripts/generate_schemas.py` — checks the code against `schemas/format-v1/` (writes nothing); `scripts/publish_huggingface.py` — Hugging Face mirror
+- `scripts/generate_schemas.py` — checks the code against `schemas/format-v1/` (writes nothing); `scripts/publish_huggingface.py` — Hugging Face mirror; `scripts/check_data_host.sh` — checks a data host (R2) serves a release for the viewer's Range reads
 - `tests/` — pytest, fixtures in `tests/fixtures/`, conformance fixtures in `tests/conformance/`. `tests/test_readme.py` runs the code blocks in README.md and docs/reading.md marked `<!-- readme-test: python… -->` / `<!-- readme-test: sql… -->` against a tiny built release
 - `docs/` — reading, data-structure, processing-pipeline, validation, converting, ecosis-curation, provenance, licensing, adding-sources, publishing
 

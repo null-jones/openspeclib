@@ -15,6 +15,10 @@
 #   scripts/deploy_local.sh --no-serve       # just build, don't run preview
 #   scripts/deploy_local.sh --refetch        # force re-download release data
 #   scripts/deploy_local.sh --skip-data      # skip release download (use existing public/data)
+#   VITE_DATA_BASE_URL=https://data.elliej.dev scripts/deploy_local.sh
+#                                            # read the release from a data host (as deployed);
+#                                            # nothing is downloaded. The host's CORS policy
+#                                            # must allow http://localhost:4173.
 #
 # Requirements: gh CLI, npm, node 20+.
 
@@ -74,7 +78,9 @@ fi
 
 # 1) Release data
 mkdir -p "$DATA_DIR"
-if [[ $SKIP_DATA -eq 1 ]]; then
+if [[ -n "${VITE_DATA_BASE_URL:-}" ]]; then
+    echo "==> Reading release data from $VITE_DATA_BASE_URL (no download)"
+elif [[ $SKIP_DATA -eq 1 ]]; then
     echo "==> Skipping release data download (--skip-data)"
 elif [[ $REFETCH -eq 1 ]]; then
     echo "==> Force-refetching $TAG release artifacts into $DATA_DIR"

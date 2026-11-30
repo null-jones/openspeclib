@@ -1,21 +1,22 @@
 # Publishing a release
 
-This page describes how an OpenSpecLib release is built, checked, and published to GitHub Releases, Zenodo and Hugging Face. It is written for maintainers.
+This page describes how an OpenSpecLib release is built, checked, and published to GitHub Releases, the R2 data host the viewer reads from, Zenodo and Hugging Face. It is written for maintainers.
 
 A release has one version number, used for the `openspeclib` Python package, the git tag and the data (for example `0.2.0`, tag `v0.2.0`). The [specification](spec/format-v1.md) has its own version and is not bumped by a release unless an RFC changed it.
 
 ## What needs credentials
 
-Building and checking a release needs no credentials and can run anywhere. Publishing the data does, and **every data-publishing step is manual**: a maintainer starts it and supplies the credentials. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and downloads the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
+Building and checking a release needs no credentials and can run anywhere. Publishing the data does, and **every data-publishing step is started by a maintainer**. The release workflow copies the release to R2 with credentials stored as repository secrets; the other steps take credentials the maintainer supplies. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and serves the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
 
 | Step | Credential | Who |
 |---|---|---|
 | Build, validate, checksum | none | anyone |
 | Tag and GitHub Release | write access to `null-jones/openspeclib` (to run the release workflow) | maintainer |
+| R2 data host | an R2 API token for the bucket, in repository secrets (one-time setup) | release workflow |
 | Zenodo archive and DOI | a Zenodo account linked to the GitHub repository (one-time setup) | maintainer |
 | Hugging Face mirror | a Hugging Face write token for the dataset repo, in `HF_TOKEN` | maintainer |
 
-Never commit a token, and never put one in a workflow file or a script argument. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
+Never commit a token, and never put one in a workflow file or a script argument; the R2 token lives only in the repository's Actions secrets. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
 
 ## 1. Prepare
 
@@ -23,7 +24,7 @@ Never commit a token, and never put one in a workflow file or a script argument.
 2. Set the version in `pyproject.toml` and `CITATION.cff` (`version`, and `date-released` on the day of release).
 3. In `CHANGELOG.md`, replace `Unreleased` in the version's heading with the date (for example `## [0.2.0] - 2026-11-02`), change its compare link at the bottom from `...HEAD` to `...v0.2.0`, and add a fresh `## [Unreleased]` section with a `[Unreleased]: …/compare/v0.2.0...HEAD` link.
 4. Update the counts table in `README.md` (marked `<!-- counts: updated at release build -->`).
-5. Merge these changes to `main`. Do not change `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts` to the new version yet: a merge that touches `viewer/**` triggers the viewer deployment, which fails while the release does not exist. Change it after the GitHub Release is published (step 6).
+5. Merge these changes to `main`. Do not change `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts` to the new version yet: a merge that touches `viewer/**` triggers the viewer deployment, which fails while the release is not published (on GitHub, and on R2 when it is configured). Change it after the release workflow has finished (step 7).
 
 ## 2. Build
 
@@ -50,7 +51,51 @@ The workflow creates the git tag `v<version>` and a GitHub Release with the rele
 
 Asset URLs have the form `https://github.com/null-jones/openspeclib/releases/download/v<version>/<file>`. Do not replace assets on a published release; publish a new version instead, so a URL always returns the same bytes.
 
-## 4. Zenodo (DOI)
+## 4. R2 data host
+
+The viewer reads release files from a Cloudflare R2 bucket, not from GitHub Pages. DuckDB-WASM reads single spectra with HTTP Range requests, and both GitHub Pages and the Cloudflare proxy in front of `elliej.dev` break those (gzip slices, and HEAD responses without `Content-Length`). R2 serves files exactly as uploaded.
+
+Each release lives under its own prefix, `v<version>/`, with the same file names as the GitHub Release: `https://<data host>/v0.2.0/ecosis.parquet`. Files are uploaded with `Cache-Control: public, max-age=31536000, immutable` and are never replaced.
+
+**Each release (automatic):** the release workflow ends with a `publish-r2` job (`.github/workflows/publish-r2.yml`). It downloads the GitHub Release's files, checks them against `checksums.txt`, uploads them to `v<version>/` (`checksums.txt` last, as the "complete" marker), and runs `scripts/check_data_host.sh` against the public URL. The job is skipped while the `R2_BUCKET` variable is unset. It refuses to overwrite a release that is already complete in the bucket with different checksums; a re-run for an identical, complete release uploads nothing, and a partial upload is redone.
+
+To publish an existing release (for example the first one after this setup, or after a failed job): **Actions → Publish Release Data to R2 → Run workflow**, with the version.
+
+### One-time setup
+
+1. **Bucket.** In the Cloudflare dashboard, **R2 Object Storage → Create bucket**, for example `openspeclib-data`. The default location and the Standard storage class are fine.
+2. **Public access through a custom domain.** In the bucket, **Settings → Custom Domains → Connect Domain**, for example `data.elliej.dev` (the zone is already on Cloudflare, so the DNS record is created for you). Do not use the `r2.dev` URL for the site: it is rate-limited and meant for testing.
+3. **CORS.** The viewer reads the bucket from another origin, and sends a `Range` header, so the bucket needs a CORS policy. In the bucket, **Settings → CORS Policy → Add CORS policy**, and paste:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://elliej.dev", "http://localhost:5173", "http://localhost:4173"],
+       "AllowedMethods": ["GET", "HEAD"],
+       "AllowedHeaders": ["Range"],
+       "ExposeHeaders": ["Content-Length", "Content-Range", "Content-Encoding", "Accept-Ranges", "ETag", "Last-Modified"],
+       "MaxAgeSeconds": 86400
+     }
+   ]
+   ```
+
+   The localhost origins are for `npm run dev` (5173) and `scripts/deploy_local.sh` (4173) with `VITE_DATA_BASE_URL` set; leave them out if you do not need them.
+4. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to the `openspeclib-data` bucket only. Copy the **Access Key ID** and **Secret Access Key** (shown once) and the **account ID** (in the endpoint `https://<account id>.r2.cloudflarestorage.com`).
+5. **GitHub configuration.** In the repository, **Settings → Secrets and variables → Actions**:
+   - secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`;
+   - variables: `R2_BUCKET` (`openspeclib-data`) and `DATA_BASE_URL` (`https://data.elliej.dev`, no trailing slash).
+6. **Upload the current release:** **Actions → Publish Release Data to R2 → Run workflow** with the version the viewer serves (`OPENSPECLIB_VERSION`).
+7. **Redeploy the viewer:** **Actions → Deploy Viewer to GitHub Pages → Run workflow**. With `DATA_BASE_URL` set, the deployment first runs `scripts/check_data_host.sh` (including CORS for the site's origin), then builds the viewer with `VITE_DATA_BASE_URL` and no longer bundles the data into the site.
+
+Check a host by hand at any time; it fails on missing `Content-Length`, gzip-encoded responses, broken Range requests or missing CORS:
+
+```bash
+scripts/check_data_host.sh https://data.elliej.dev 0.2.0 https://elliej.dev
+```
+
+Removing the `DATA_BASE_URL` variable and redeploying puts the viewer back on data bundled into GitHub Pages.
+
+## 5. Zenodo (DOI)
 
 Zenodo archives each GitHub Release and gives it a DOI through Zenodo's GitHub integration.
 
@@ -64,7 +109,7 @@ Zenodo archives each GitHub Release and gives it a DOI through Zenodo's GitHub i
 
 What Zenodo archives: the integration stores a snapshot of the **repository source** at the tag (code, specification, schemas, documentation), under the MIT licence. It does not copy the data files attached to the GitHub Release. The data stays under each source's own licence and is distributed through GitHub Releases and Hugging Face. Uploading the data to Zenodo as well would be a separate, manual deposit; it would have to state that each collection keeps its source's licence (`license` per row and in each file's footer), and should only be done for collections whose licences allow it.
 
-## 5. Hugging Face mirror
+## 6. Hugging Face mirror
 
 `scripts/publish_huggingface.py` mirrors a release directory to a Hugging Face dataset repository. Each release goes into its own folder, `v<version>/`, in one commit, and that commit is tagged `v<version>`. The script refuses to upload if the folder or the tag already exists, so a published URL never changes. It also writes the repo's `README.md` (the dataset card) from the collection footers or the index file: collections, counts, licences, citations, file checksums and URLs.
 
@@ -99,13 +144,14 @@ Run `python scripts/publish_huggingface.py --help` for all options.
 
 The hand-written per-source cards that described the older standalone re-uploads (`huggingface_cards/`) have been removed; the script's generated card replaces them.
 
-## 6. After the release
+## 7. After the release
 
-- Point the viewer at the new release. Publishing a release does not redeploy the viewer. Set `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts` to the new version and merge it (the push to `main` deploys the viewer), or, if it is already set, run **Actions → Deploy Viewer to GitHub Pages → Run workflow** by hand. Then check that the viewer loads the new release.
+- Point the viewer at the new release. Publishing a release does not redeploy the viewer. Check that the release workflow's `publish-r2` job passed, then set `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts` to the new version and merge it (the push to `main` deploys the viewer), or, if it is already set, run **Actions → Deploy Viewer to GitHub Pages → Run workflow** by hand. Then check that the viewer loads the new release.
 - Announce the release with links to the GitHub Release, the Zenodo DOI and the Hugging Face dataset.
 
 ## If something goes wrong
 
-- **A data error in a published release:** do not replace assets or overwrite the Hugging Face folder. Fix it, publish a new patch release, and say in the changelog what was wrong and which versions are affected.
+- **The R2 upload failed:** fix the cause (often a missing secret or variable; the job names it) and run **Actions → Publish Release Data to R2** for the version. A partial upload is redone; a complete one is left as it is.
+- **A data error in a published release:** do not replace assets, the R2 folder or the Hugging Face folder. Fix it, publish a new patch release, and say in the changelog what was wrong and which versions are affected.
 - **The Hugging Face upload failed:** the script uploads everything in one commit, so a failed upload leaves nothing behind. Run it again. If the commit succeeded but creating the tag failed, the script will refuse a re-run (the folder exists); create the tag `v<version>` on that commit by hand in the Hugging Face web interface or with `huggingface_hub`.
 - **Zenodo did not archive the release:** check that the integration is still switched on for the repository, and look at the webhook deliveries in the GitHub repository settings. A missed release can be archived by a manual upload to the same Zenodo record as a new version.
