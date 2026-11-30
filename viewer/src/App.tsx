@@ -40,7 +40,9 @@ function Explorer() {
   return (
     <div className="flex flex-1 overflow-hidden">
       <Sidebar open={filtersOpen} onClose={closeFilters} />
-      <main className="flex-1 min-w-0 overflow-y-auto p-3 md:p-6 space-y-4">
+      {/* flex + gap, not space-y: the drawer button is display:none from md, and
+          space-y still gave the chart a top margin after it. */}
+      <main className="flex-1 min-w-0 overflow-y-auto p-3 md:p-4 2xl:p-6 flex flex-col gap-4">
         <button
           onClick={() => setFiltersOpen(true)}
           aria-controls="explorer-sidebar"

@@ -10,83 +10,8 @@ import GeometryFilter from '../search/GeometryFilter';
 import WavelengthRangeFilter from '../search/WavelengthRangeFilter';
 import ActiveFilters from '../search/ActiveFilters';
 import OpenCollection from '../library/OpenCollection';
-import { HYPERSPECTRAL_BAND_THRESHOLD } from '../../constants/sources';
 import { buildAttribution, type CollectionUse } from '../../lib/data/attribution';
 import type { SpectrumRecord } from '../../lib/data/types';
-import type { SensorDefinition } from '../../types/sensors';
-
-/** Expandable sensor details panel. */
-function SensorDetails({ sensor }: { sensor: SensorDefinition }) {
-  const [expanded, setExpanded] = useState(false);
-  const bands = sensor.bands;
-  const fwhms = bands.map((b) => b.fwhm * 1000);
-  const avgFwhm = fwhms.reduce((a, b) => a + b, 0) / fwhms.length;
-  const minFwhm = Math.min(...fwhms);
-  const maxFwhm = Math.max(...fwhms);
-  const isHyperspectral = bands.length > HYPERSPECTRAL_BAND_THRESHOLD;
-
-  return (
-    <div className="p-2.5 bg-indigo-50/50 rounded-lg border border-indigo-100">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between gap-2 text-left"
-      >
-        <span className="text-xs font-semibold text-gray-800">{sensor.name}</span>
-        <svg
-          className={`w-3.5 h-3.5 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      <p className="mt-1 text-[11px] text-gray-500">
-        {sensor.description}
-        <span className="ml-1 text-[10px] text-gray-500">({sensor.group})</span>
-      </p>
-
-      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-gray-500">
-        <span><strong className="text-gray-700">{bands.length}</strong> bands</span>
-        <span>{(sensor.wavelengthMin * 1000).toFixed(0)}–{(sensor.wavelengthMax * 1000).toFixed(0)} nm</span>
-        <span>FWHM {minFwhm.toFixed(1)}–{maxFwhm.toFixed(1)} nm</span>
-      </div>
-
-      {expanded && (
-        <div className="mt-2 pt-2 border-t border-indigo-100">
-          <div className="grid grid-cols-3 gap-x-2 text-[10px] text-gray-500 mb-1">
-            <span className="font-medium text-gray-600">Band</span>
-            <span className="font-medium text-gray-600">Center (nm)</span>
-            <span className="font-medium text-gray-600">FWHM (nm)</span>
-          </div>
-          <div className={`space-y-px ${isHyperspectral ? 'max-h-40' : 'max-h-32'} overflow-y-auto`}>
-            {bands.map((band) => (
-              <div key={band.name} className="grid grid-cols-3 gap-x-2 text-[10px] text-gray-500">
-                <span>{band.name}</span>
-                <span>{(band.centerWavelength * 1000).toFixed(1)}</span>
-                <span>{(band.fwhm * 1000).toFixed(1)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-1.5 text-[10px] text-gray-500">
-            Avg FWHM: {avgFwhm.toFixed(1)} nm
-          </p>
-          <a
-            href={sensor.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-indigo-500 hover:text-indigo-700 transition-colors"
-          >
-            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-            {sensor.source}
-          </a>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Licence and citation for the selected spectra of one collection. */
 function CollectionCitation({ use }: { use: CollectionUse }) {
@@ -161,7 +86,7 @@ const noop = (): void => undefined;
 
 export default function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const { state } = useAppContext();
-  const { libraryIds, recordById, collections, selectedSensor } = state;
+  const { libraryIds, recordById, collections } = state;
 
   // Licence and citation for the selection, from per-row licences and the
   // collection footers.
@@ -184,7 +109,8 @@ export default function Sidebar({ open = false, onClose }: { open?: boolean; onC
       // Open only as the drawer below md (App closes it at md and up): a modal dialog then.
       role={open ? 'dialog' : undefined}
       aria-modal={open ? true : undefined}
-      className={`fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw] transform transition-transform md:static md:z-auto md:max-w-none md:translate-x-0 md:visible flex-shrink-0 bg-white border-r border-gray-200 p-4 space-y-5 overflow-y-auto ${
+      // Narrower below 2xl (1536px), so 1366–1920 px screens keep room for the charts.
+      className={`fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw] md:w-72 2xl:w-80 transform transition-transform md:static md:z-auto md:max-w-none md:translate-x-0 md:visible flex-shrink-0 bg-white border-r border-gray-200 p-4 space-y-4 2xl:space-y-5 overflow-y-auto ${
         // Closed below md: off screen and out of the tab order.
         open ? 'translate-x-0 shadow-xl' : '-translate-x-full invisible'
       }`}
@@ -204,8 +130,6 @@ export default function Sidebar({ open = false, onClose }: { open?: boolean; onC
       <SourceSelector />
       <OpenCollection />
       <SensorSelector />
-
-      {selectedSensor && <SensorDetails sensor={selectedSensor} />}
 
       <CategoryFilter />
       <QuantityFilter />

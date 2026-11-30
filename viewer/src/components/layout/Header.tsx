@@ -76,7 +76,7 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             <ul className="list-disc list-inside space-y-1.5 text-gray-600">
               <li>Search by material name, keyword, or formula</li>
               <li>Filter by category to narrow results</li>
-              <li>Select a sensor to filter for compatible spectra and enable downsampling</li>
+              <li>Select one or more sensors to filter for compatible spectra and resample the library to their bands</li>
               <li>Click table rows to add spectra to your library</li>
               <li>Filter by quantity and measurement geometry; hide simulated spectra if you only want measurements</li>
               <li>Export your library as CSV or ENVI format, with licences and citations included</li>

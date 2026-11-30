@@ -58,7 +58,8 @@ export interface AppState {
   selectedGeometries: string[];
   hideSimulated: boolean;
   wavelengthRange: [number, number]; // [min, max] in µm
-  selectedSensor: SensorDefinition | null;
+  /** Sensors to resample to, in the order chosen (empty = none). */
+  selectedSensors: SensorDefinition[];
   sort: SortSpec | null;
 
   // Results
@@ -80,7 +81,8 @@ export interface AppState {
 
   // Downsampling
   downsamplingEnabled: boolean;
-  downsampledData: Map<string, DownsampledResult[]>; // keyed by spectrum id
+  /** Resampled values: sensor id → spectrum id → bands. */
+  downsampledData: Map<string, Map<string, DownsampledResult[]>>;
 }
 
 export type AppAction =
@@ -102,7 +104,8 @@ export type AppAction =
   | { type: 'TOGGLE_GEOMETRY'; geometry: string }
   | { type: 'SET_HIDE_SIMULATED'; hide: boolean }
   | { type: 'SET_WAVELENGTH_RANGE'; range: [number, number] }
-  | { type: 'SET_SENSOR'; sensor: SensorDefinition | null }
+  | { type: 'TOGGLE_SENSOR'; sensor: SensorDefinition }
+  | { type: 'SET_SENSORS'; sensors: SensorDefinition[] }
   | { type: 'SET_SORT'; sort: SortSpec | null }
   | { type: 'CLEAR_FILTERS' }
   | { type: 'HYDRATE_FROM_URL'; state: Partial<AppState> }
@@ -119,7 +122,7 @@ export type AppAction =
   | { type: 'SET_LIBRARY_NOTICE'; notice: string | null }
   | { type: 'RETRY_LIBRARY' }
   | { type: 'SET_DOWNSAMPLING_ENABLED'; enabled: boolean }
-  | { type: 'SET_DOWNSAMPLED_DATA'; data: Map<string, DownsampledResult[]> };
+  | { type: 'SET_DOWNSAMPLED_DATA'; data: Map<string, Map<string, DownsampledResult[]>> };
 
 export const initialState: AppState = {
   view: 'explore',
@@ -144,7 +147,7 @@ export const initialState: AppState = {
   selectedGeometries: [],
   hideSimulated: false,
   wavelengthRange: DEFAULT_WAVELENGTH_RANGE,
-  selectedSensor: null,
+  selectedSensors: [],
   sort: null,
   searchResults: [],
   resultCount: 0,
@@ -249,8 +252,15 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, hideSimulated: action.hide, pageOffset: 0 };
     case 'SET_WAVELENGTH_RANGE':
       return { ...state, wavelengthRange: action.range, pageOffset: 0 };
-    case 'SET_SENSOR':
-      return { ...state, selectedSensor: action.sensor, pageOffset: 0 };
+    case 'TOGGLE_SENSOR': {
+      const has = state.selectedSensors.some((s) => s.id === action.sensor.id);
+      const selectedSensors = has
+        ? state.selectedSensors.filter((s) => s.id !== action.sensor.id)
+        : [...state.selectedSensors, action.sensor];
+      return { ...state, selectedSensors, pageOffset: 0 };
+    }
+    case 'SET_SENSORS':
+      return { ...state, selectedSensors: action.sensors, pageOffset: 0 };
     case 'SET_SORT':
       return { ...state, sort: action.sort, pageOffset: 0 };
     case 'CLEAR_FILTERS':
@@ -263,7 +273,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         selectedGeometries: [],
         hideSimulated: false,
         wavelengthRange: DEFAULT_WAVELENGTH_RANGE,
-        selectedSensor: null,
+        selectedSensors: [],
         pageOffset: 0,
       };
     case 'HYDRATE_FROM_URL':
@@ -278,8 +288,13 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       if (state.libraryIds.includes(action.id)) return state;
       return { ...state, libraryIds: [...state.libraryIds, action.id] };
     case 'REMOVE_FROM_LIBRARY': {
-      const downsampledData = new Map(state.downsampledData);
-      downsampledData.delete(action.id);
+      const downsampledData = new Map(
+        [...state.downsampledData].map(([sensorId, bySpectrum]) => {
+          const rest = new Map(bySpectrum);
+          rest.delete(action.id);
+          return [sensorId, rest] as const;
+        }),
+      );
       return {
         ...state,
         libraryIds: state.libraryIds.filter((id) => id !== action.id),
