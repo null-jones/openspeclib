@@ -13,6 +13,11 @@ Two version numbers are involved:
 
 - Loader for the DLR German image spectral library of urban surface materials (`dlr_german_urban`, Zenodo record 12192460, CC BY 4.0): 5,102 HyMap image spectra of roofing, pavement, soil, vegetation and water from Dresden, Potsdam and Munich, downloaded with MD5 verification and read with the ENVI reader. Not in releases yet.
 - Loader for MADLib, the MArine Debris hyperspectral reference Library collection (`madlib`, 4TU.ResearchData, CC BY 4.0; not in releases): one spectrum per sample (mean with standard deviation, or single), 2,680 spectra from 13 source datasets, with geometry from each sample's setup metadata and its polymer, weathering and aqueous state in `extra`.
+- SLUM loader (`slum`, reserved, not in releases): the Spectral Library of impervious Urban Materials (Kotthaus et al. 2014; Zenodo doi:10.5281/zenodo.4263842, MPL-2.0), 74 urban material samples, each with a short-wave reflectance (`biconical`) and a long-wave emissivity (`directional`) spectrum linked through `extra.paired_spectrum_id`, 148 spectra in all. Automatic download from Zenodo with MD5 verification.
+
+### Fixed
+
+- `combine` no longer lists spectra of collections added after v0 in `id-migration.csv`. It assumed every collection had v0 ids `{collection}:{original_id}`, so a new collection got rows mapping ids that never existed to its real ids.
 
 ## [0.2.0] - 2026-10-30
 

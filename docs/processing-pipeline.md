@@ -25,6 +25,7 @@ openspeclib download --source <source> --target raw/<source>
 | `ossl` | `ossl` | Three compressed CSV tables on Google Cloud Storage | yes |
 | `dlr_german_urban` | `dlr_german_urban` | Zenodo record 12192460 (ENVI library `DLR.sli`/`DLR.hdr` and `lut.csv`), MD5-verified | yes |
 | `madlib` | `madlib` | 4TU.ResearchData (two CSV files and the ReadMe, checked against the published MD5s) | yes |
+| `slum` | `slum` | Zenodo record 4263842 (two CSVs and the documentation PDF), MD5-verified | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
@@ -123,6 +124,15 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - Reflectance in nm, stored as published: MADLib states no unit, but its values are fractions (the whole file lies between about −0.02 and 1.96; white pellets and panels reach 0.9–1.0), so `extra.source_reflectance_divisor` is 1. The NaN padding to MADLib's common 280–2500 nm axis is trimmed at either end; nothing is resampled.
 - Geometry comes from each sample's own setup metadata (`Setting`, `Lighting`, `FoV (deg)`; ESSD section 2.4.6), recorded in `extra.geometry_rule`: indoors under halogen lamps with a stated field of view is `biconical` (`indoor_lamp_conical_view`), outdoors under sunlight with a stated field of view is `hemispherical_conical` (`outdoor_sun_conical_view`), anything else `unknown`. `measurement_reference` comes from the `Reference Standard` panel (`spectralon`, `barium_sulfate`, `ptfe`).
 - Plastics and other debris are `man_made`, with the polymer (or object type) as subcategory; wood and cork are `npv`, a background measured under water is `water`, and a dry background or reference panel is `other`. Polymer, object, colour, size, weathering, aqueous state (dry, wet, floating, submerged), water type and the rest of the per-sample metadata are in `extra`; MADLib's ">50% NaN" flag is also in `quality_notes`.
+### SLUM (`slum`, not in releases)
+
+- Two wide CSVs (a `wavelength` column, then one column per sample): short-wave reflectance (`LUMA_SLUM_SW.csv`, `nm`, percent, divided by 100 with `extra.source_reflectance_divisor` = 100) and long-wave emissivity (`LUMA_SLUM_IR.csv`, `um`, already a fraction). The loader checks that each axis lies in its documented range and that each spectrum's values agree with the stated scale, and fails the ingest otherwise.
+- One record per sample and region: `slum:{sample}_sw` and `slum:{sample}_lw`. Both share `original_id` and `sample_id` (the upstream sample id, e.g. `L001u`) and point to each other through `extra.paired_spectrum_id`.
+- Sample metadata (class, material, colour, status, dimensions) is transcribed from the data sheets of the SLUM documentation into `src/openspeclib/loaders/slum_samples.json`. All samples are urban construction materials: `material_category` is `man_made`, with the sheet's class in `material_subcategory`.
+- Every spectrum is the average of the laboratory measurements of the sample (documentation, page 3): processing flag `averaged`, venue `laboratory`.
+- Short-wave geometry is `biconical`: the authors call their laboratory spectra "bi-conical reflectance observations" (EMS2013-243). Instrument: SVC HR-1024 (`field_spectrometer`). `extra.geometry_rule` and `extra.source_geometry_term` record the evidence.
+- Long-wave geometry is `directional`: emissivity from a portable MIDAC FTIR calibrated against blackbodies (`ftir`, `measurement_reference` `blackbody`), as for `asu_tes`.
+- The download fetches the three files of the record, checks each against the size and MD5 that Zenodo publishes, writes atomically and skips files already complete.
 
 ## 3. Combine
 

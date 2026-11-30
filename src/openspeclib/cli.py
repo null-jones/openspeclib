@@ -29,6 +29,7 @@ LOADERS = {
     "ossl": "openspeclib.loaders.ossl:OsslLoader",
     "dlr_german_urban": "openspeclib.loaders.dlr_german_urban:DlrGermanUrbanLoader",
     "madlib": "openspeclib.loaders.madlib:MadlibLoader",
+    "slum": "openspeclib.loaders.slum:SlumLoader",
 }
 
 

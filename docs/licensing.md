@@ -50,6 +50,18 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `ossl` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 |
 | `dlr_german_urban` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Zenodo record licence) |
 | `madlib` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (the licence of the MADLib compilation on 4TU.ResearchData). Its 13 source datasets are datasets of the collection, each with its own citation; MADLib does not restate their original licences, so each dataset's `license_note` says so |
+| `slum` (not released) | `MPL-2.0` | Mozilla Public License 2.0, a software licence applied to data; see below |
+
+## SLUM: MPL-2.0 on data
+
+The SLUM Zenodo record ([doi:10.5281/zenodo.4263842](https://doi.org/10.5281/zenodo.4263842)) states the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/) for the data. MPL-2.0 is written for software, so OpenSpecLib records it exactly as stated (`MPL-2.0`) and reads it as follows:
+
+- **Use and redistribution are allowed**, commercial use included. There is no non-commercial or no-derivatives restriction.
+- **The copyleft applies per file.** A file that contains the SLUM data, whether the original CSVs, a modified copy or a converted file such as `slum.parquet`, stays under MPL-2.0 when you distribute it. Files distributed next to it, such as the other collections of a release, are not affected.
+- **Keep the notices.** Distribute the licence (or its URL) with the files, and tell recipients where the source form is available: the Zenodo record.
+- **Cite.** MPL-2.0 does not itself require a citation, but the authors ask that both the Zenodo record and Kotthaus et al. (2014) be cited.
+
+The documentation PDF also refers to LUMA terms and conditions at `http://LondonClimate.info/LUMA/Conditions.html`; that address no longer resolves, and the Zenodo record's licence is the one recorded. The collection footer's `license_note` repeats this summary. It is not legal advice.
 
 ## EcoSIS: per-dataset licences
 
