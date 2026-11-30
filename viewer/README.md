@@ -10,7 +10,9 @@ Everything runs client-side. DuckDB-WASM reads the release index
 (`openspeclib-index.parquet`). It then fetches single spectra from the
 collection files with HTTP Range requests, about one row group per spectrum,
 where the host supports them. The deployed site reads the release from a
-Cloudflare R2 bucket, which does. Not all hosts do: GitHub Pages answers a
+Cloudflare R2 bucket, which does; the viewer reads the collection files'
+footers there while you browse the list, so a first spectrum fetches only its
+row group. Not all hosts support Range reads: GitHub Pages answers a
 gzip-accepting Range request with a slice of its gzip copy, and behind
 Cloudflare's proxy a HEAD request loses its `Content-Length`, which DuckDB
 needs. On such hosts the viewer downloads a collection file whole, once, the
@@ -77,4 +79,5 @@ it without bundling the data.
 - `tests/http-range.test.ts` checks that reading one spectrum over HTTP uses
   Range requests only, and that on a host that gzips Range responses (as GitHub
   Pages does) or drops `Content-Length` from HEAD responses (as Cloudflare
-  does) the collection file is downloaded once instead.
+  does) the collection file is downloaded once instead. It also checks that
+  with the footer preloaded, a spectrum reads nothing from the footer.

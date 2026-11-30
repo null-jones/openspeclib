@@ -33,6 +33,20 @@ describe('dataFileUrl', () => {
     expect(dataFileUrl('ecosis.parquet')).toBe(`https://data.example.org/v${OPENSPECLIB_VERSION}/ecosis.parquet`);
   });
 
+  test('onDataHost accepts only URLs under the data host', async () => {
+    vi.stubEnv('VITE_DATA_BASE_URL', 'https://data.example.org');
+    const { onDataHost } = await import('../src/constants/urls');
+    expect(onDataHost('https://data.example.org/v1/ecosis.parquet')).toBe(true);
+    expect(onDataHost('https://data.example.org.evil.test/v1/ecosis.parquet')).toBe(false);
+    expect(onDataHost('https://other.example.org/v1/ecosis.parquet')).toBe(false);
+  });
+
+  test('without a data host, onDataHost accepts nothing', async () => {
+    vi.stubEnv('VITE_DATA_BASE_URL', '');
+    const { onDataHost } = await import('../src/constants/urls');
+    expect(onDataHost('https://data.example.org/v1/ecosis.parquet')).toBe(false);
+  });
+
   test('without one, files come from public/data/ with a version query', async () => {
     vi.stubEnv('VITE_DATA_BASE_URL', '');
     vi.stubGlobal('window', { location: { origin: 'https://viewer.example.org' } });

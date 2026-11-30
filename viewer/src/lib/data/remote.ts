@@ -93,19 +93,21 @@ async function download(url: string, fetchFn: FetchFn): Promise<Uint8Array> {
 
 /**
  * Make a resolver from a file reference to one DuckDB can read. Local and
- * registered refs pass through; an http(s) URL is checked once, and if Range
- * reads fail it is downloaded and registered under a new name with
- * `register`. Results are cached per URL; a failure is not, so a retry can
- * succeed.
+ * registered refs pass through; so do URLs `trusted` accepts (a data host
+ * already known to serve Range reads, which saves the check's two round
+ * trips). Any other http(s) URL is checked once, and if Range reads fail it
+ * is downloaded and registered under a new name with `register`. Results are
+ * cached per URL; a failure is not, so a retry can succeed.
  */
 export function remoteFileResolver(
   register: (name: string, bytes: Uint8Array) => Promise<void>,
   fetchFn: FetchFn = fetch,
+  trusted: (url: string) => boolean = () => false,
 ): (ref: string) => Promise<string> {
   const resolved = new Map<string, Promise<string>>();
   let counter = 0;
   return (ref) => {
-    if (!/^https?:\/\//i.test(ref)) return Promise.resolve(ref);
+    if (!/^https?:\/\//i.test(ref) || trusted(ref)) return Promise.resolve(ref);
     let pending = resolved.get(ref);
     if (!pending) {
       pending = (async () => {
