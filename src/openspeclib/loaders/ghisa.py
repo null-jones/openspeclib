@@ -79,6 +79,14 @@ column, and its values are zeros from 351 to 701 nm and 901 to 961 nm with an
 implausible curve elsewhere. Any such unlabelled column is excluded, and the
 dataset and collection are then marked ``subset``.
 
+Three labelled ASD spectra are also left out (``_ASD_REJECTED``), each because
+the spectrum as a whole is not a usable crop reflectance, which band masking
+cannot repair: one is flat at 0.85-1.2 from 451 to 2491 nm (a reference panel,
+not a canopy), one has a near-infrared plateau of 1.26-1.34, and one has no red
+absorption with near-infrared and SWIR reflectance near 0.8-0.96. They are
+listed by id, not caught by a threshold: other cotton canopies legitimately
+reach 0.95 in the near infrared with a normal vegetation shape.
+
 Licence: LP DAAC states that each product "is openly shared, without
 restriction, in accordance with the EOSDIS Data Use and Citation Guidance"
 (``LicenseRef-NASA-EOSDIS-Open``).
@@ -934,12 +942,29 @@ def _iter_casia_hyperion(path: Path) -> Iterator[_Spectrum]:
 # ---------------------------------------------------------------------------
 
 
+# ASD spectra left out because the whole spectrum is unusable (see the module
+# docstring), keyed by ``original_id``; the reason goes into inclusion_notes.
+_ASD_REJECTED: dict[str, str] = {
+    "Wheat_Reflectance_Galaba_2006/W3B/127": (
+        "flat at 0.85-1.2 across 451-2491 nm with no vegetation features, like a reference panel"
+    ),
+    "Cotton_Reflectance_Kuva_2006/C5A/221": (
+        "near-infrared plateau of 1.26-1.34, above any canopy reflectance"
+    ),
+    "Wheat_Reflectance_Gal&Kuv_2007/GW2B/233": (
+        "no red absorption (0.37 at 671 nm, above 0.29 at 551 nm) with reflectance of "
+        "0.8-0.96 from 801 to 1651 nm"
+    ),
+}
+
+
 @dataclass
 class _AsdStats:
-    """Columns of the ASD workbook that are not spectra."""
+    """Columns of the ASD workbook that are not spectra, or are rejected."""
 
     empty_columns: int = 0
     unlabelled: list[str] = field(default_factory=list)
+    rejected: list[str] = field(default_factory=list)
 
 
 def _coordinates(lat: Any, lon: Any) -> dict[str, Any]:
@@ -1041,6 +1066,10 @@ def _iter_casia_asd(path: Path, stats: _AsdStats) -> Iterator[_Spectrum]:
             if key in seen:
                 key = f"{key}/{letter}"
             seen.add(key)
+            if key in _ASD_REJECTED:
+                logger.warning("GHISA ASD spectrum %s left out: %s", key, _ASD_REJECTED[key])
+                stats.rejected.append(f"{key} ({_ASD_REJECTED[key]})")
+                continue
             date = _date_from_day_of_year(year, day) if day is not None else None
             sample_plot = corrected or plot
             extra: dict[str, Any] = {
@@ -1358,6 +1387,12 @@ class GhisaLoader(BaseLoader):
                 "every spectrum column carries, whose values are not a usable spectrum ("
                 + ", ".join(asd_stats.unlabelled)
                 + ")"
+            )
+        if asd_stats.rejected:
+            self._available[CASIA_ASD] = self._available.get(CASIA_ASD, 0) + len(asd_stats.rejected)
+            self._excluded.append(
+                f"{len(asd_stats.rejected)} ASD spectra that are unusable as a whole: "
+                + "; ".join(asd_stats.rejected)
             )
         if asd_stats.empty_columns:
             logger.info(

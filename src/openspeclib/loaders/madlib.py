@@ -23,7 +23,9 @@ Files (all from the 4TU record, version 1):
 What a record is
 ----------------
 One record per sample: the ``Mean`` row, flagged ``averaged`` and carrying the
-sample's ``StDev`` row as ``values_stddev``, or the ``Single`` row. ``Median``
+sample's ``StDev`` row as ``values_stddev`` (NaN wherever the value is NaN;
+``extra.stddev_masked_band_count`` counts bands where MADLib kept a deviation
+for a removed value), or the ``Single`` row. ``Median``
 rows are an alternative summary of the same replicates and are not included;
 neither are ``Mean`` rows with no valid band (MADLib removed all of their data).
 MADLib does not publish the individual replicates. Leading and trailing bands
@@ -1090,6 +1092,13 @@ class MadlibLoader(BaseLoader):
         stddev: list[float] | None = None
         if data_type == DATA_TYPE_MEAN and stdev is not None:
             window = stdev[start:stop].astype(np.float64)
+            # MADLib cleaned its Mean and StDev rows separately, so a band can
+            # keep a standard deviation after its value was removed; a
+            # deviation without a value means nothing, so it is masked too.
+            orphaned = np.isnan(values[start:stop]) & np.isfinite(window)
+            window[orphaned] = np.nan
+            if orphaned.any():
+                extra["stddev_masked_band_count"] = int(orphaned.sum())
             if np.isfinite(window).any():
                 stddev = window.tolist()
 

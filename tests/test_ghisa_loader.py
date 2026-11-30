@@ -17,6 +17,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 
+from openspeclib.loaders import ghisa
 from openspeclib.loaders.ghisa import (
     GHISA_FILES,
     GHISA_LICENSE,
@@ -409,6 +410,25 @@ class TestCasiaAsd:
         assert r.extra["masked_bands"] == [[1381.0, 0.0], [1881.0, 25.4799], [2491.0, 1.2363]]
         # No coordinates for this column in the source.
         assert "latitude" not in r.extra
+
+    def test_rejected_spectra_left_out_and_reported(self, ghisa_dir, monkeypatch):
+        key = "Cotton_Reflectance_Galaba_2006/C1A/127"
+        monkeypatch.setattr(ghisa, "_ASD_REJECTED", {key: "flat like a reference panel"})
+        loader, records = load(ghisa_dir)
+        assert not any(r.original_id == key for r in records.values())
+        assert loader.fatal_error_count == 0
+        info = loader.collection_info()
+        assert info.inclusion == Inclusion.SUBSET
+        assert f"{key} (flat like a reference panel)" in info.inclusion_notes
+        asd = loader.datasets()["GHISACASIA_Spectroradiometer"]
+        assert asd.inclusion == Inclusion.SUBSET
+        assert asd.spectra_available == asd.spectra_included + 2  # + the unlabelled column
+
+    def test_real_rejections_name_real_spectra(self):
+        # Keys must match the ids _iter_casia_asd builds: '<sheet>/<plot>/<day>'.
+        for key in ghisa._ASD_REJECTED:
+            sheet, plot, day = key.split("/")
+            assert "_Reflectance_" in sheet and plot and day.isdigit()
 
     def test_unlabelled_and_empty_columns_are_not_spectra(self, ghisa_dir):
         _, records = load(ghisa_dir)

@@ -103,9 +103,13 @@ class TestParsing:
         _, records = _load()
         mean = records["madlib:12_270"]
         assert mean.measurement.processing == ["averaged"]
-        assert mean.spectral_data.values_stddev == pytest.approx(
-            [0.005, 0.006, 0.007, 0.008, 0.009, 0.01, 0.011, 0.012]
+        stddev = mean.spectral_data.values_stddev
+        assert [s for i, s in enumerate(stddev) if i != 4] == pytest.approx(
+            [0.005, 0.006, 0.007, 0.008, 0.01, 0.011, 0.012]
         )
+        # Band 4's value is a masked sentinel, so its deviation is masked too.
+        assert math.isnan(stddev[4])
+        assert mean.extra["stddev_masked_band_count"] == 1
         # Trimmed to the same bands as the values; an all-NaN StDev row gives none.
         assert records["madlib:1_1"].spectral_data.values_stddev is None
         assert records["madlib:12_1076"].spectral_data.values_stddev is None
