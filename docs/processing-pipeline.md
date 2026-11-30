@@ -23,6 +23,7 @@ openspeclib download --source <source> --target raw/<source>
 | `ecostress` | `ecostress` | Hugging Face mirror of the JPL archive | yes |
 | `ecosis` | `ecosis` | EcoSIS API, one JSON bundle per curated package | yes |
 | `ossl` | `ossl` | Three compressed CSV tables on Google Cloud Storage | yes |
+| `slum` | `slum` | Zenodo record 4263842 (two CSVs and the documentation PDF), MD5-verified | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
@@ -106,6 +107,16 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### SLUM (`slum`, not in releases)
+
+- Two wide CSVs (a `wavelength` column, then one column per sample): short-wave reflectance (`LUMA_SLUM_SW.csv`, `nm`, percent, divided by 100 with `extra.source_reflectance_divisor` = 100) and long-wave emissivity (`LUMA_SLUM_IR.csv`, `um`, already a fraction). The loader checks that each axis lies in its documented range and that each spectrum's values agree with the stated scale, and fails the ingest otherwise.
+- One record per sample and region: `slum:{sample}_sw` and `slum:{sample}_lw`. Both share `original_id` and `sample_id` (the upstream sample id, e.g. `L001u`) and point to each other through `extra.paired_spectrum_id`.
+- Sample metadata (class, material, colour, status, dimensions) is transcribed from the data sheets of the SLUM documentation into `src/openspeclib/loaders/slum_samples.json`. All samples are urban construction materials: `material_category` is `man_made`, with the sheet's class in `material_subcategory`.
+- Every spectrum is the average of the laboratory measurements of the sample (documentation, page 3): processing flag `averaged`, venue `laboratory`.
+- Short-wave geometry is `biconical`: the authors call their laboratory spectra "bi-conical reflectance observations" (EMS2013-243). Instrument: SVC HR-1024 (`field_spectrometer`). `extra.geometry_rule` and `extra.source_geometry_term` record the evidence.
+- Long-wave geometry is `directional`: emissivity from a portable MIDAC FTIR calibrated against blackbodies (`ftir`, `measurement_reference` `blackbody`), as for `asu_tes`.
+- The download fetches the three files of the record, checks each against the size and MD5 that Zenodo publishes, writes atomically and skips files already complete.
 
 ## 3. Combine
 

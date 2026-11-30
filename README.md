@@ -133,7 +133,7 @@ Over HTTP, query one spectrum per `WHERE id = '…'`. DuckDB skips row groups fo
 
 | Command | What it does |
 |---|---|
-| `openspeclib download --source S --target DIR` | Fetch a source library. USGS, ECOSTRESS, EcoSIS and OSSL download automatically; RELAB, ASU TES and Bishop need their files placed by hand. |
+| `openspeclib download --source S --target DIR` | Fetch a source library. USGS, ECOSTRESS, EcoSIS, OSSL and SLUM download automatically; RELAB, ASU TES and Bishop need their files placed by hand. |
 | `openspeclib ingest --source S --input DIR --output DIR` | Parse a source into `{collection}.jsonl` plus `{collection}.collection.json` (footer metadata). Exits 1, and keeps no partial output, if the loader reports a fatal skip (a file it rejects that would leave the collection incomplete). |
 | `openspeclib combine --input DIR --output DIR` | Write the release directory: one collection file per source, the index, `id-migration.csv`, `checksums.txt`. |
 | `openspeclib validate PATH [--profile format\|openspeclib]` | Check a collection file, an index file or a directory. `format` checks conformance; `openspeclib` adds the quality profile. |

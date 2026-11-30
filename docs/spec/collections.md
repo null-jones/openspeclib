@@ -31,5 +31,6 @@ The registry is informative: a file does not have to be listed here to conform t
 | `asu_tes` | ASU Thermal Emission Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
 | `bishop` | Bishop Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
 | `ossl` | Open Soil Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
+| `slum` | Spectral Library of Impervious Urban Materials (SLUM) | OpenSpecLib | reserved | Loader exists; not yet released. Source: Kotthaus et al., London Urban Micromet data Archive, [doi:10.5281/zenodo.4263842](https://doi.org/10.5281/zenodo.4263842). |
 
 "OpenSpecLib" in the maintainer column means the file is produced by this project's toolkit from the upstream source. The upstream organisation owns the data; the id names the OpenSpecLib packaging of it. If an upstream publisher wants to publish its own Format v1 files under one of these ids, open an issue.

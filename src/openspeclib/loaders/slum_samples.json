@@ -1,0 +1,672 @@
+{
+  "source": "Transcribed from the sample data sheets of the SLUM documentation (Kotthaus, S., 2013, Spectral Library of Impervious Urban Materials, King's College London; file 2013_LUMA_SLUM.pdf of Zenodo record 4263842). Keys are the sample ids used as column names in LUMA_SLUM_SW.csv and LUMA_SLUM_IR.csv. class, material, colour, status and dimensions_mm are verbatim from each sheet; library_class is the class of Table 1 (page 2) that the id letter belongs to; documentation_page is the PDF page of the sheet.",
+  "notes": "Table 1 of the documentation gives class id M for Metal, but the metal sheets and the CSV columns use Z (Z001-Z008). The numbering has gaps (no C007 or R011); the CSVs and the sheets agree on the 74 ids.",
+  "samples": {
+    "X001": {
+      "library_class": "Quartzite",
+      "class": "Quartzite conglomerate",
+      "material": "Quartzite",
+      "colour": "Beige/brown/black/red",
+      "status": "New",
+      "dimensions_mm": "360 x 4 x 220",
+      "documentation_page": 4
+    },
+    "X002": {
+      "library_class": "Quartzite",
+      "class": "Quartzite conglomerate",
+      "material": "Quartzite",
+      "colour": "Beige/brown/black",
+      "status": "New",
+      "dimensions_mm": "360 x 4 x 220",
+      "documentation_page": 5
+    },
+    "X003": {
+      "library_class": "Quartzite",
+      "class": "Quartzite conglomerate",
+      "material": "Quartzite",
+      "colour": "Beige/brown/black/red",
+      "status": "New",
+      "dimensions_mm": "360 x 4 x 220",
+      "documentation_page": 6
+    },
+    "S001": {
+      "library_class": "Stone",
+      "class": "Stone",
+      "material": "Sandstone",
+      "colour": "Beige",
+      "status": "Weathered",
+      "dimensions_mm": "215 x 35 x 105",
+      "documentation_page": 7
+    },
+    "S002": {
+      "library_class": "Stone",
+      "class": "Stone",
+      "material": "Carboniferous coral limestone",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "210 x 19 x 90",
+      "documentation_page": 8
+    },
+    "S003": {
+      "library_class": "Stone",
+      "class": "Stone",
+      "material": "Sandstone",
+      "colour": "Ochre",
+      "status": "Weathered",
+      "dimensions_mm": "70 x 55 x 25",
+      "documentation_page": 9
+    },
+    "S004": {
+      "library_class": "Stone",
+      "class": "Stone",
+      "material": "Limestone",
+      "colour": "Beige",
+      "status": "Weathered",
+      "dimensions_mm": "70 x 55 x 25",
+      "documentation_page": 10
+    },
+    "S005": {
+      "library_class": "Stone",
+      "class": "Stone",
+      "material": "Sandstone",
+      "colour": "Light grey",
+      "status": "Weathered",
+      "dimensions_mm": "28 x 75 x 180",
+      "documentation_page": 11
+    },
+    "G001": {
+      "library_class": "Granite",
+      "class": "Granite",
+      "material": "Granite",
+      "colour": "White/black",
+      "status": "New, rough",
+      "dimensions_mm": "142 x 56 x 52",
+      "documentation_page": 12
+    },
+    "G002": {
+      "library_class": "Granite",
+      "class": "Granite",
+      "material": "Granite with cement",
+      "colour": "White/red",
+      "status": "Weathered",
+      "dimensions_mm": "101 x 95 x 88",
+      "documentation_page": 13
+    },
+    "G003": {
+      "library_class": "Granite",
+      "class": "Granite",
+      "material": "Granite with cement",
+      "colour": "White/black",
+      "status": "Weathered",
+      "dimensions_mm": "215 x 57 x 105",
+      "documentation_page": 14
+    },
+    "G004": {
+      "library_class": "Granite",
+      "class": "Granite",
+      "material": "Granite",
+      "colour": "White/red/black",
+      "status": "New, dusty",
+      "dimensions_mm": "233 x 60 x 78",
+      "documentation_page": 15
+    },
+    "G005": {
+      "library_class": "Granite",
+      "class": "Granite",
+      "material": "Granite",
+      "colour": "Red/black",
+      "status": "New",
+      "dimensions_mm": "125 x 50 x 111",
+      "documentation_page": 16
+    },
+    "A001": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "190 x 83 x 68",
+      "documentation_page": 17
+    },
+    "A002": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "60 x 100 x 200",
+      "documentation_page": 18
+    },
+    "A003": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "60 x 90 x 150",
+      "documentation_page": 19
+    },
+    "A004": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "120 x 50 x 170",
+      "documentation_page": 20
+    },
+    "A005": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "55 x 75 x 130",
+      "documentation_page": 21
+    },
+    "A006": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Asphalt with stone aggregate",
+      "colour": "Black/grey",
+      "status": "Weathered",
+      "dimensions_mm": "30 x 145 x 180",
+      "documentation_page": 22
+    },
+    "A007": {
+      "library_class": "Asphalt",
+      "class": "Asphalt roofing",
+      "material": "Asphalt roofing shingle with slate chippings",
+      "colour": "Grey",
+      "status": "New",
+      "dimensions_mm": "165 x 3 x 170",
+      "documentation_page": 23
+    },
+    "A008": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Tarmac",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "140 x 25 x 140",
+      "documentation_page": 24
+    },
+    "A009": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Tarmac",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "60 x 21 x 85",
+      "documentation_page": 25
+    },
+    "A010": {
+      "library_class": "Asphalt",
+      "class": "Road asphalt",
+      "material": "Tarmac",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "65 x 21 x 80",
+      "documentation_page": 26
+    },
+    "C001": {
+      "library_class": "Cement/Concrete",
+      "class": "Cement",
+      "material": "Cement",
+      "colour": "Grey/ochre",
+      "status": "Weathered",
+      "dimensions_mm": "367 x 60 x 140",
+      "documentation_page": 27
+    },
+    "C002": {
+      "library_class": "Cement/Concrete",
+      "class": "Concrete",
+      "material": "Concrete with small aggregate",
+      "colour": "Grey/white",
+      "status": "New",
+      "dimensions_mm": "198 x 53 x 100",
+      "documentation_page": 28
+    },
+    "C003": {
+      "library_class": "Cement/Concrete",
+      "class": "Cement",
+      "material": "Cement",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "268 x 44 x 148",
+      "documentation_page": 29
+    },
+    "C004": {
+      "library_class": "Cement/Concrete",
+      "class": "Concrete",
+      "material": "Concrete with small stone aggregate",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "110 x 72 x 85",
+      "documentation_page": 30
+    },
+    "C005": {
+      "library_class": "Cement/Concrete",
+      "class": "Cement",
+      "material": "Cement",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "80 x 45 x 115",
+      "documentation_page": 31
+    },
+    "C006": {
+      "library_class": "Cement/Concrete",
+      "class": "Concrete",
+      "material": "Concrete with small stone aggregate",
+      "colour": "White",
+      "status": "Weathered",
+      "dimensions_mm": "90 x 150 x 250",
+      "documentation_page": 32
+    },
+    "C008": {
+      "library_class": "Cement/Concrete",
+      "class": "Concrete",
+      "material": "Concrete",
+      "colour": "Grey",
+      "status": "Weathered/rough",
+      "dimensions_mm": "120 x 20 x 108",
+      "documentation_page": 33
+    },
+    "B001": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Yellow",
+      "status": "New",
+      "dimensions_mm": "200 x 60 x 100",
+      "documentation_page": 34
+    },
+    "B002": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Black/light grey",
+      "status": "New, sandy",
+      "dimensions_mm": "200 x 58 x 98",
+      "documentation_page": 35
+    },
+    "B003": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Black",
+      "status": "New",
+      "dimensions_mm": "195 x 52 x 98",
+      "documentation_page": 36
+    },
+    "B004": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic with cement",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "62 x 35 x 52",
+      "documentation_page": 37
+    },
+    "B005": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "138 x 60 x 100",
+      "documentation_page": 38
+    },
+    "B006": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Black",
+      "status": "Sandy",
+      "dimensions_mm": "200 x 60 x 100",
+      "documentation_page": 39
+    },
+    "B007": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Light red",
+      "status": "New",
+      "dimensions_mm": "200 x 60 x 100",
+      "documentation_page": 40
+    },
+    "B008": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic",
+      "colour": "Light red",
+      "status": "New",
+      "dimensions_mm": "212 x 63 x 100",
+      "documentation_page": 41
+    },
+    "B009": {
+      "library_class": "Brick",
+      "class": "Cement brick",
+      "material": "Cement",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "110 x 63 x 105",
+      "documentation_page": 42
+    },
+    "B010": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic with paint",
+      "colour": "Red with beige and grey paint",
+      "status": "Weathered",
+      "dimensions_mm": "110 x 80 x 100",
+      "documentation_page": 43
+    },
+    "B011": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic brick with cement",
+      "colour": "Red/grey",
+      "status": "Weathered",
+      "dimensions_mm": "230 x 63 x 100",
+      "documentation_page": 44
+    },
+    "B012": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic brick with paint",
+      "colour": "Red with white paint",
+      "status": "Weathered",
+      "dimensions_mm": "112 x 70 x 107",
+      "documentation_page": 45
+    },
+    "B013": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic brick",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "46 x 60 x 100",
+      "documentation_page": 46
+    },
+    "B014": {
+      "library_class": "Brick",
+      "class": "Ceramic brick",
+      "material": "Ceramic brick",
+      "colour": "Yellow/grey",
+      "status": "Weathered",
+      "dimensions_mm": "130 x 68 x 90",
+      "documentation_page": 47
+    },
+    "L001u": {
+      "library_class": "Roofing shingle",
+      "class": "Roofing shingle",
+      "material": "Slate roofing shingle",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "255 x 3 x 210",
+      "documentation_page": 48
+    },
+    "L001d": {
+      "library_class": "Roofing shingle",
+      "class": "Roofing shingle",
+      "material": "Slate",
+      "colour": "Grey",
+      "status": "Clear",
+      "dimensions_mm": "255 x 3 x 210",
+      "documentation_page": 49
+    },
+    "L002": {
+      "library_class": "Roofing shingle",
+      "class": "Roofing shingle",
+      "material": "Fibre cement",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "232 x 3 x 241",
+      "documentation_page": 50
+    },
+    "L003": {
+      "library_class": "Roofing shingle",
+      "class": "Roofing shingle",
+      "material": "Fibre cement",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "230 x 3 x 207",
+      "documentation_page": 51
+    },
+    "R001": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Black",
+      "status": "New",
+      "dimensions_mm": "150 x 11 x 150",
+      "documentation_page": 52
+    },
+    "R002": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Brown",
+      "status": "New",
+      "dimensions_mm": "300 x 10 x 200",
+      "documentation_page": 53
+    },
+    "R003": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Cement",
+      "colour": "Rustic red",
+      "status": "New",
+      "dimensions_mm": "270 x 12 x 170",
+      "documentation_page": 54
+    },
+    "R004": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Burnt red",
+      "status": "New",
+      "dimensions_mm": "300 x 13 x 200",
+      "documentation_page": 55
+    },
+    "R005": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Cement",
+      "colour": "Rustic red/black shading",
+      "status": "New/shiny",
+      "dimensions_mm": "260 x 12 x 165",
+      "documentation_page": 56
+    },
+    "R006": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Cement",
+      "colour": "Slate grey",
+      "status": "New",
+      "dimensions_mm": "265 x 11 x 165",
+      "documentation_page": 57
+    },
+    "R007": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Black",
+      "status": "New",
+      "dimensions_mm": "410 x 15 x 320",
+      "documentation_page": 58
+    },
+    "R008": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Cement",
+      "colour": "Rustic red",
+      "status": "New",
+      "dimensions_mm": "260 x 12 x 165",
+      "documentation_page": 59
+    },
+    "R009": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Cement",
+      "colour": "Autumn red",
+      "status": "New/rough",
+      "dimensions_mm": "260 x 12 x 165",
+      "documentation_page": 60
+    },
+    "R010": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "130 x 10 x 165",
+      "documentation_page": 61
+    },
+    "R012": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "90 x 12 x 195",
+      "documentation_page": 62
+    },
+    "R013": {
+      "library_class": "Roofing tile",
+      "class": "Roofing tile",
+      "material": "Ceramic",
+      "colour": "Red",
+      "status": "Weathered",
+      "dimensions_mm": "115 x 12 x 130",
+      "documentation_page": 63
+    },
+    "Z001": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Aluminium plus zinc",
+      "colour": "Dull grey",
+      "status": "New",
+      "dimensions_mm": "390 x 1 x 295",
+      "documentation_page": 64
+    },
+    "Z002": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Aluminium, stucco",
+      "colour": "Shiny grey",
+      "status": "New",
+      "dimensions_mm": "380 x 1 x 295",
+      "documentation_page": 65
+    },
+    "Z003": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Metal with paint",
+      "colour": "Dark green",
+      "status": "New",
+      "dimensions_mm": "102 x 1 x 150",
+      "documentation_page": 66
+    },
+    "Z004": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Metal with paint",
+      "colour": "Copper patina",
+      "status": "Weathered",
+      "dimensions_mm": "192 x 1 x 150",
+      "documentation_page": 67
+    },
+    "Z005": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Metal with paint",
+      "colour": "Slate grey",
+      "status": "New",
+      "dimensions_mm": "152 x 1 x 205",
+      "documentation_page": 68
+    },
+    "Z006": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Aluminium",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "220 x 1 x 230",
+      "documentation_page": 69
+    },
+    "Z007": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Lead",
+      "colour": "Grey",
+      "status": "Weathered",
+      "dimensions_mm": "254 x 2 x 200",
+      "documentation_page": 70
+    },
+    "Z008": {
+      "library_class": "Metal",
+      "class": "Metal",
+      "material": "Iron",
+      "colour": "Black",
+      "status": "Weathered",
+      "dimensions_mm": "428 x 5 x 110",
+      "documentation_page": 71
+    },
+    "V001": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Lead grey",
+      "status": "New",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 72
+    },
+    "V002": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Light grey",
+      "status": "New",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 73
+    },
+    "V003": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Copper",
+      "status": "New/structured",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 74
+    },
+    "V004": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Azure blue",
+      "status": "New",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 75
+    },
+    "V005": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Copper brown",
+      "status": "New",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 76
+    },
+    "V006": {
+      "library_class": "PVC",
+      "class": "PVC roofing sheet",
+      "material": "PVC",
+      "colour": "Copper patina",
+      "status": "New",
+      "dimensions_mm": "146 x 1 x 204",
+      "documentation_page": 77
+    }
+  }
+}
