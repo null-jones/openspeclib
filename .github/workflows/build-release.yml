@@ -64,9 +64,11 @@ jobs:
 
       # Restore cached raw data BEFORE downloading: the downloaders skip
       # complete files, so a warm cache avoids re-fetching EcoSIS (~1,000
-      # rate-limited API requests).
+      # rate-limited API requests). Saved right after the download step, even
+      # when it fails, so a re-run keeps what was already fetched.
       - name: Restore cached raw source data
-        uses: actions/cache@v4
+        id: raw-cache
+        uses: actions/cache/restore@v4
         with:
           path: ./raw
           key: raw-sources-${{ hashFiles('src/openspeclib/loaders/*.py', 'src/openspeclib/loaders/*.json') }}
@@ -120,6 +122,13 @@ jobs:
             openspeclib download --source "$source" --target "./raw/$source"
             echo "::endgroup::"
           done
+
+      - name: Save raw source data to the cache
+        if: ${{ !cancelled() && steps.raw-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ./raw
+          key: ${{ steps.raw-cache.outputs.cache-primary-key }}
 
       - name: Ingest source libraries
         run: |

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from openspeclib.loaders import dlr_german_urban as mod
+from openspeclib.loaders.base import DOWNLOAD_ATTEMPTS
 from openspeclib.loaders.dlr_german_urban import COLLECTION_ID, DlrGermanUrbanLoader
 from openspeclib.models import Geometry, MaterialCategory, Quantity, WavelengthUnit
 
@@ -249,13 +250,50 @@ class TestDownload:
             DlrGermanUrbanLoader().download(tmp_path / "raw")
 
     def test_http_error_raises_clearly(self, tmp_path, monkeypatch):
+        calls = []
+
         def failing(url, timeout):
+            calls.append(url)
             raise urllib.error.HTTPError(url, 503, "Service Unavailable", {}, None)
 
         monkeypatch.setattr(mod.urllib.request, "urlopen", failing)
         with pytest.raises(RuntimeError, match="HTTP 503"):
             DlrGermanUrbanLoader().download(tmp_path / "raw")
+        assert len(calls) == DOWNLOAD_ATTEMPTS  # retried, then reported
         assert not list((tmp_path / "raw").iterdir())
+
+    def test_transient_server_error_is_retried(self, tmp_path, fake_files, monkeypatch):
+        # Zenodo answered HTTP 500 for DLR.hdr during the 0.3.0 release build.
+        contents, calls = fake_files
+        serve = mod.urllib.request.urlopen
+        failures = {"DLR.hdr": 2}
+
+        def flaky(url, timeout):
+            key = url.split("/files/")[1].split("/")[0]
+            if failures.get(key):
+                failures[key] -= 1
+                calls.append(url)
+                raise urllib.error.HTTPError(url, 500, "INTERNAL SERVER ERROR", {}, None)
+            return serve(url, timeout)
+
+        monkeypatch.setattr(mod.urllib.request, "urlopen", flaky)
+        out = DlrGermanUrbanLoader().download(tmp_path / "raw")
+        for key, data in contents.items():
+            assert (out / key).read_bytes() == data
+        assert sum("DLR.hdr" in u for u in calls) == 3
+        assert not list(out.glob("*.part")) and not list(out.glob(".*"))
+
+    def test_not_found_is_not_retried(self, tmp_path, monkeypatch):
+        calls = []
+
+        def missing(url, timeout):
+            calls.append(url)
+            raise urllib.error.HTTPError(url, 404, "NOT FOUND", {}, None)
+
+        monkeypatch.setattr(mod.urllib.request, "urlopen", missing)
+        with pytest.raises(RuntimeError, match="HTTP 404"):
+            DlrGermanUrbanLoader().download(tmp_path / "raw")
+        assert len(calls) == 1
 
     def test_broken_chunked_transfer_raises_clearly(self, tmp_path, monkeypatch):
         class _Truncated(_Response):

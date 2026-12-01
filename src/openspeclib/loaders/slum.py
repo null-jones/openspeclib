@@ -85,14 +85,18 @@ import statistics
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Iterator
 
 from openspeclib.loaders.base import (
     GENERIC_SENTINELS,
     BaseLoader,
+    TransientDownloadError,
+    is_transient_http_status,
     mask_invalid_values,
     monotonic_axis,
+    retry_transient,
     spectrum_id,
 )
 from openspeclib.models import (
@@ -632,8 +636,10 @@ def download_file(spec: ZenodoFile, target_dir: Path) -> Path:
         Path of the downloaded file.
 
     Raises:
-        RuntimeError: On an HTTP or network error, or a size / checksum
-            mismatch (the partial file is removed).
+        TransientDownloadError: On HTTP 429 or 5xx or a network error (the
+            partial file is removed); :meth:`SlumLoader.download` tries again.
+        RuntimeError: On any other HTTP error, or a size / checksum mismatch
+            (the partial file is removed).
     """
     dest = target_dir / spec.name
     if _is_complete(dest, spec):
@@ -654,12 +660,13 @@ def download_file(spec: ZenodoFile, target_dir: Path) -> Path:
                     size += len(chunk)
     except urllib.error.HTTPError as exc:
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"Download of {url} failed: HTTP {exc.code} {exc.reason}") from exc
+        error = TransientDownloadError if is_transient_http_status(exc.code) else RuntimeError
+        raise error(f"Download of {url} failed: HTTP {exc.code} {exc.reason}") from exc
     except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
         # HTTPException covers a response cut off mid-body (IncompleteRead on a
         # chunked transfer), which is not an OSError.
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"Download of {url} failed: {exc!r}") from exc
+        raise TransientDownloadError(f"Download of {url} failed: {exc!r}") from exc
     if size != spec.size or digest.hexdigest() != spec.md5:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(
@@ -708,7 +715,7 @@ class SlumLoader(BaseLoader):
         """
         target_dir.mkdir(parents=True, exist_ok=True)
         for spec in ZENODO_FILES:
-            download_file(spec, target_dir)
+            retry_transient(partial(download_file, spec, target_dir), spec.name)
         return target_dir
 
     def load(self, source_dir: Path) -> Iterator[SpectrumRecord]:

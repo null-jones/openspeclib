@@ -56,6 +56,7 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -63,7 +64,14 @@ import numpy as np
 
 from openspeclib.convert.common import ConversionError, ImportReport
 from openspeclib.convert.envi import envi_list, read_envi_library
-from openspeclib.loaders.base import BaseLoader, mask_invalid_values, spectrum_id
+from openspeclib.loaders.base import (
+    BaseLoader,
+    TransientDownloadError,
+    is_transient_http_status,
+    mask_invalid_values,
+    retry_transient,
+    spectrum_id,
+)
 from openspeclib.models import (
     CollectionInfo,
     Geometry,
@@ -306,7 +314,9 @@ def _download_file(url: str, dest: Path, size: int, md5: str) -> None:
         md5: Expected MD5 hex digest.
 
     Raises:
-        RuntimeError: If the request fails or the file does not match.
+        TransientDownloadError: On HTTP 429 or 5xx, a network error or a body
+            cut short; :func:`retry_transient` tries again.
+        RuntimeError: On any other HTTP error, or if the file does not match.
     """
     fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=dest.parent)
     tmp = Path(tmp_name)
@@ -324,16 +334,21 @@ def _download_file(url: str, dest: Path, size: int, md5: str) -> None:
                         digest.update(chunk)
                         written += len(chunk)
             except urllib.error.HTTPError as exc:
-                raise RuntimeError(
-                    f"Download of {url} failed: HTTP {exc.code} {exc.reason}"
-                ) from exc
+                error = (
+                    TransientDownloadError if is_transient_http_status(exc.code) else RuntimeError
+                )
+                raise error(f"Download of {url} failed: HTTP {exc.code} {exc.reason}") from exc
             except (
                 urllib.error.URLError,
                 TimeoutError,
                 OSError,
                 http.client.HTTPException,
             ) as exc:
-                raise RuntimeError(f"Download of {url} failed: {exc}") from exc
+                raise TransientDownloadError(f"Download of {url} failed: {exc}") from exc
+        if written < size:
+            raise TransientDownloadError(
+                f"{dest.name}: downloaded {written} bytes, expected {size}"
+            )
         if written != size:
             raise RuntimeError(f"{dest.name}: downloaded {written} bytes, expected {size}")
         if digest.hexdigest() != md5:
@@ -413,7 +428,7 @@ class DlrGermanUrbanLoader(BaseLoader):
                 continue
             url = ZENODO_FILE_URL.format(record=ZENODO_RECORD, key=key)
             logger.info("Downloading %s -> %s", url, dest)
-            _download_file(url, dest, size, md5)
+            retry_transient(partial(_download_file, url, dest, size, md5), dest.name)
         return target_dir
 
     def load(self, source_dir: Path) -> Iterator[SpectrumRecord]:

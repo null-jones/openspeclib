@@ -5,11 +5,15 @@ import math
 import pytest
 
 from openspeclib.loaders.base import (
+    DOWNLOAD_ATTEMPTS,
     FILL_VALUE_MAGNITUDE,
     GENERIC_SENTINELS,
+    TransientDownloadError,
     drop_invalid_wavelengths,
+    is_transient_http_status,
     make_local_id,
     mask_invalid_values,
+    retry_transient,
     sort_by_wavelength,
     spectrum_id,
 )
@@ -222,3 +226,56 @@ class TestSortByWavelength:
         assert not axis.reordered
         assert axis.wavelengths == [3.0, 2.0, 1.0]
         assert axis.arrays == [[1.0, 2.0, 4.0]]
+
+
+class TestRetryTransient:
+    def test_retries_with_backoff_until_success(self, _no_download_backoff):
+        outcomes = [TransientDownloadError("HTTP 500"), TransientDownloadError("reset"), "ok"]
+
+        def fetch():
+            result = outcomes.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        assert retry_transient(fetch, "f") == "ok"
+        assert _no_download_backoff == [5.0, 10.0]
+
+    def test_gives_up_after_the_last_attempt(self, _no_download_backoff):
+        calls = []
+
+        def fetch():
+            calls.append(1)
+            raise TransientDownloadError(f"HTTP 503 (attempt {len(calls)})")
+
+        with pytest.raises(TransientDownloadError, match=f"attempt {DOWNLOAD_ATTEMPTS}"):
+            retry_transient(fetch, "f")
+        assert len(calls) == DOWNLOAD_ATTEMPTS
+        assert _no_download_backoff == [5.0, 10.0, 20.0, 40.0]
+
+    def test_permanent_errors_are_not_retried(self, _no_download_backoff):
+        calls = []
+
+        def fetch():
+            calls.append(1)
+            raise RuntimeError("MD5 does not match")
+
+        with pytest.raises(RuntimeError, match="MD5"):
+            retry_transient(fetch, "f")
+        assert calls == [1]
+        assert _no_download_backoff == []
+
+    @pytest.mark.parametrize(
+        "status,transient",
+        [
+            (429, True),
+            (500, True),
+            (503, True),
+            (599, True),
+            (404, False),
+            (403, False),
+            (416, False),
+        ],
+    )
+    def test_transient_statuses(self, status, transient):
+        assert is_transient_http_status(status) is transient

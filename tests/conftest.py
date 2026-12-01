@@ -129,3 +129,13 @@ def record_factory() -> Callable[..., SpectrumRecord]:
 def collection_metadata() -> CollectionMetadata:
     """CollectionMetadata for the default test collection."""
     return CollectionMetadata(collection=make_collection_info())
+
+
+@pytest.fixture(autouse=True)
+def _no_download_backoff(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record the backoff of ``retry_transient`` instead of sleeping."""
+    from openspeclib.loaders import base
+
+    delays: list[float] = []
+    monkeypatch.setattr(base, "_sleep", delays.append)
+    return delays
