@@ -77,15 +77,15 @@ jobs:
       # Earthdata login; RELAB, ASU TES and Bishop are placed by hand) are
       # copied from the private raw-source bucket, s3://$R2_RAW_BUCKET/<source>/,
       # laid out as ./raw/<source>. The download step then checks them (GHISA
-      # against pinned SHA-256 hashes). Setup: docs/publishing.md, "Raw-source
-      # mirror". The read-only token is given to this step only.
+      # against pinned SHA-256 hashes). Setup: docs/publishing.md, "Sources
+      # without automatic download". The R2 token is given to this step only.
       - name: Copy manual-download sources from the raw-source mirror
         env:
           SOURCE_LIST: ${{ steps.sources.outputs.list }}
-          R2_RAW_BUCKET: ${{ vars.R2_RAW_BUCKET }}
+          R2_RAW_BUCKET: ${{ vars.R2_RAW_BUCKET || 'raw-spectral-libraries' }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RAW_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RAW_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           # R2 does not take every checksum newer AWS CLI versions send by default.
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required

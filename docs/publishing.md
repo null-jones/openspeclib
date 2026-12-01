@@ -6,18 +6,17 @@ A release has one version number, used for the `openspeclib` Python package, the
 
 ## What needs credentials
 
-Building and checking a release needs no credentials and can run anywhere, given the raw files of any source that cannot be downloaded automatically (GHISA, RELAB, ASU TES, Bishop); the release workflow reads those from a private mirror with a read-only token. Publishing the data needs credentials, and **every data-publishing step is started by a maintainer**. The release workflow copies the release to R2 with credentials stored as repository secrets; the other steps take credentials the maintainer supplies. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and serves the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
+Building and checking a release needs no credentials and can run anywhere, given the raw files of any source that cannot be downloaded automatically (GHISA, RELAB, ASU TES, Bishop); the release workflow reads those from a private R2 bucket with the R2 token. Publishing the data needs credentials, and **every data-publishing step is started by a maintainer**. The release workflow copies the release to R2 with credentials stored as repository secrets; the other steps take credentials the maintainer supplies. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and serves the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
 
 | Step | Credential | Who |
 |---|---|---|
 | Build, validate, checksum | none | anyone |
 | Tag and GitHub Release | write access to `null-jones/openspeclib` (to run the release workflow) | maintainer |
-| R2 data host | an R2 API token for the bucket, in repository secrets (one-time setup) | release workflow |
-| Raw-source mirror (build input) | a read-only R2 API token for the private raw-source bucket, in repository secrets (one-time setup) | release workflow |
+| R2 data host and raw-source mirror | an R2 API token for both buckets, in repository secrets (one-time setup) | release workflow |
 | Zenodo archive and DOI | a Zenodo account linked to the GitHub repository (one-time setup) | maintainer |
 | Hugging Face mirror | a Hugging Face write token for the dataset repo, in `HF_TOKEN` | maintainer |
 
-Never commit a token, and never put one in a workflow file or a script argument; the R2 tokens live only in the repository's Actions secrets. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
+Never commit a token, and never put one in a workflow file or a script argument; the R2 token lives only in the repository's Actions secrets. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
 
 ## 1. Prepare
 
@@ -53,8 +52,7 @@ One-time setup:
 
 1. **Bucket.** `raw-spectral-libraries`, with public access left off.
 2. **Files.** Check the files locally first: `openspeclib download --source ghisa --target build/raw/ghisa` must report the directory without an error. Then, in the bucket, **Objects → Upload**, into a folder `ghisa`, upload `GHISACONUS_2008_001_speclib.csv`, `GHISACASIA_EO1_Hyperion_2007_001.xlsx`, `GHISACASIA_Spectroradiometer_2006_001.xlsx` and `GHISACCVDESIS_2021_001_speclib.xlsx`. With the AWS CLI and a write token for this bucket: `aws s3 cp build/raw/ghisa/ s3://raw-spectral-libraries/ghisa/ --recursive --endpoint-url https://<account id>.r2.cloudflarestorage.com`.
-3. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read only**, applied to the `raw-spectral-libraries` bucket only. Use a separate token from the data host's: the build job runs the tests and every loader, so it gets read access to this one bucket and nothing more.
-4. **GitHub configuration.** In **Settings → Secrets and variables → Actions**, add the secrets `R2_RAW_ACCESS_KEY_ID` and `R2_RAW_SECRET_ACCESS_KEY` and the variable `R2_RAW_BUCKET` (`raw-spectral-libraries`). The step reuses the `R2_ACCOUNT_ID` secret.
+3. **Access.** The step uses the data host's R2 token (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; "R2 data host", step 5), so that token must cover this bucket as well as the data bucket. Only this step of the build job is given it. To use a bucket with another name, set the repository variable `R2_RAW_BUCKET`; it defaults to `raw-spectral-libraries`.
 
 A new GHISA version comes with new file names and checksums. Update `GHISA_FILES` and `GHISA_SHA256`, then upload the new files to the mirror.
 
@@ -101,7 +99,7 @@ To publish an existing release (for example the first one after this setup, or a
    - On a paid plan with Super Bot Fight Mode instead, or for any other security feature (managed rules, custom rules, Security Level, Browser Integrity Check), add a WAF custom rule (**Security → WAF → Custom rules**) with expression `(http.host eq "data.elliej.dev")`, action **Skip**, skipping every component offered, placed first.
 
    If a check fails with `cf-mitigated: challenge`, `scripts/check_data_host.sh` prints the `cf-ray`; **Security → Events** shows which feature issued the challenge.
-5. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to the `openspeclib-data` bucket only. Copy the **Access Key ID** and **Secret Access Key** (shown once) and the **account ID** (in the endpoint `https://<account id>.r2.cloudflarestorage.com`). A token created elsewhere (**My Profile → API Tokens**) shows only a token value; for one with R2 permissions, the Access Key ID is the token's id (`result.id` from the `tokens/verify` API) and the Secret Access Key is the SHA-256 hash of the token value.
+5. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read & Write**, applied to the `openspeclib-data` bucket and the raw-source bucket `raw-spectral-libraries` (see "Sources without automatic download"). Copy the **Access Key ID** and **Secret Access Key** (shown once) and the **account ID** (in the endpoint `https://<account id>.r2.cloudflarestorage.com`). A token created elsewhere (**My Profile → API Tokens**) shows only a token value; for one with R2 permissions, the Access Key ID is the token's id (`result.id` from the `tokens/verify` API) and the Secret Access Key is the SHA-256 hash of the token value.
 6. **GitHub configuration.** In the repository, **Settings → Secrets and variables → Actions**:
    - secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`;
    - variables: `R2_BUCKET` (`openspeclib-data`) and `DATA_BASE_URL` (`https://data.elliej.dev`, no trailing slash);
@@ -173,7 +171,7 @@ The hand-written per-source cards that described the older standalone re-uploads
 
 ## If something goes wrong
 
-- **The download step failed for a manual-download source:** for GHISA, the error names each missing file or each file whose SHA-256 differs from the pinned one. Upload the right files to `raw-spectral-libraries/<source>/` (see "Sources without automatic download") and run the workflow again. If the mirror step warned that it is not configured, check the `R2_RAW_*` secrets and variable.
+- **The download step failed for a manual-download source:** for GHISA, the error names each missing file or each file whose SHA-256 differs from the pinned one. Upload the right files to `raw-spectral-libraries/<source>/` (see "Sources without automatic download") and run the workflow again. If the mirror step warned that it is not configured, check the `R2_*` secrets; an access error means the token does not cover the raw-source bucket.
 - **The R2 upload failed:** fix the cause (often a missing secret or variable; the job names it) and run **Actions → Publish Release Data to R2** for the version. A partial upload is redone; a complete one is left as it is.
 - **The R2 check failed with `HEAD answered 403` and `cf-mitigated: challenge`:** Cloudflare's bot protection challenged the runner. See "R2 data host", step 4, then re-run **Publish Release Data to R2**; the files are already uploaded, so it only re-runs the check.
 - **A data error in a published release:** do not replace assets, the R2 folder or the Hugging Face folder. Fix it, publish a new patch release, and say in the changelog what was wrong and which versions are affected.
