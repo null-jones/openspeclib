@@ -23,7 +23,7 @@ Never commit a token, and never put one in a workflow file or a script argument;
 1. Make sure `main` passes CI (tests, black, ruff, mypy).
 2. Set the version in `pyproject.toml` and `CITATION.cff` (`version`, and `date-released` on the day of release).
 3. In `CHANGELOG.md`, replace `Unreleased` in the version's heading with the date (for example `## [0.2.0] - 2026-11-02`), change its compare link at the bottom from `...HEAD` to `...v0.2.0`, and add a fresh `## [Unreleased]` section with a `[Unreleased]: …/compare/v0.2.0...HEAD` link.
-4. Update the counts table in `README.md` (marked `<!-- counts: updated at release build -->`).
+4. Update the counts table in `README.md` (marked `<!-- counts: updated at release build -->`). For a collection released for the first time, add its row there and take it out of the README's "Loaders also exist" sentence, and set its status in [`docs/spec/collections.md`](spec/collections.md) to `released` with the release it first appears in. The release workflow's `all` source list (`.github/workflows/build-release.yml`, step "Determine sources") names the collections a release includes.
 5. Merge these changes to `main`. Do not change `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts` to the new version yet: a merge that touches `viewer/**` triggers the viewer deployment, which fails while the release is not published (on GitHub, and on R2 when it is configured). Change it after the release workflow has finished (step 7).
 
 ## 2. Build

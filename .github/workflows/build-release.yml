@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       sources:
-        description: "Comma-separated sources to include (usgs,ecostress,ecosis,relab,asu_tes,bishop,ossl,dlr_german_urban,madlib,slum,ghisa), or 'all' for the released sources (usgs,ecostress,ecosis)"
+        description: "Comma-separated sources to include (usgs,ecostress,ecosis,relab,asu_tes,bishop,ossl,dlr_german_urban,madlib,slum,ghisa), or 'all' for the released sources (usgs,ecostress,ecosis,dlr_german_urban,madlib,slum,ghisa)"
         required: false
         default: "all"
         type: string
@@ -55,9 +55,9 @@ jobs:
         run: |
           if [ "${{ inputs.sources }}" = "all" ]; then
             # Only the collections OpenSpecLib releases; reserved sources (relab,
-            # asu_tes, bishop, ossl, dlr_german_urban, madlib, slum, ghisa) ship
-            # only when named explicitly.
-            echo "list=usgs,ecostress,ecosis" >> "$GITHUB_OUTPUT"
+            # asu_tes, bishop, ossl) ship only when named explicitly. ghisa is
+            # copied from the raw-source mirror (see the next steps).
+            echo "list=usgs,ecostress,ecosis,dlr_german_urban,madlib,slum,ghisa" >> "$GITHUB_OUTPUT"
           else
             echo "list=${{ inputs.sources }}" >> "$GITHUB_OUTPUT"
           fi
