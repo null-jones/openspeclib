@@ -6,17 +6,18 @@ A release has one version number, used for the `openspeclib` Python package, the
 
 ## What needs credentials
 
-Building and checking a release needs no credentials and can run anywhere. Publishing the data does, and **every data-publishing step is started by a maintainer**. The release workflow copies the release to R2 with credentials stored as repository secrets; the other steps take credentials the maintainer supplies. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and serves the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
+Building and checking a release needs no credentials and can run anywhere, given the raw files of any source that cannot be downloaded automatically (GHISA, RELAB, ASU TES, Bishop); the release workflow reads those from a private mirror with a read-only token. Publishing the data needs credentials, and **every data-publishing step is started by a maintainer**. The release workflow copies the release to R2 with credentials stored as repository secrets; the other steps take credentials the maintainer supplies. The one automatic deployment is the viewer: `.github/workflows/deploy-viewer.yml` runs on every push to `main` that changes `viewer/**` (or the workflow itself), and serves the release named by `OPENSPECLIB_VERSION` in `viewer/src/constants/urls.ts`.
 
 | Step | Credential | Who |
 |---|---|---|
 | Build, validate, checksum | none | anyone |
 | Tag and GitHub Release | write access to `null-jones/openspeclib` (to run the release workflow) | maintainer |
 | R2 data host | an R2 API token for the bucket, in repository secrets (one-time setup) | release workflow |
+| Raw-source mirror (build input) | a read-only R2 API token for the private raw-source bucket, in repository secrets (one-time setup) | release workflow |
 | Zenodo archive and DOI | a Zenodo account linked to the GitHub repository (one-time setup) | maintainer |
 | Hugging Face mirror | a Hugging Face write token for the dataset repo, in `HF_TOKEN` | maintainer |
 
-Never commit a token, and never put one in a workflow file or a script argument; the R2 token lives only in the repository's Actions secrets. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
+Never commit a token, and never put one in a workflow file or a script argument; the R2 tokens live only in the repository's Actions secrets. `scripts/publish_huggingface.py` reads its token only from the `HF_TOKEN` environment variable.
 
 ## 1. Prepare
 
@@ -41,6 +42,21 @@ To build locally instead, run the same commands (see the README) and put the rel
 ```bash
 cd build/release && sha256sum --check checksums.txt
 ```
+
+### Sources without automatic download (raw-source mirror)
+
+The runner cannot download GHISA (LP DAAC requires an Earthdata login), RELAB, ASU TES or Bishop (placed by hand). Before its download step, the release workflow copies each of these sources that the run includes from a private R2 bucket, `raw-spectral-libraries`. The prefix `<source>/` in the bucket becomes `./raw/<source>/`, so upload a source's files laid out the way `openspeclib ingest --input raw/<source>` reads them. The download step then checks them: `openspeclib download --source ghisa` compares each GHISA file with the SHA-256 pinned in the loader (`GHISA_SHA256` in `src/openspeclib/loaders/ghisa.py`) and stops the build if a file is missing or differs. If the mirror is not configured, the step prints a warning and the build uses whatever the Actions cache restored. GitHub evicts a cache after 7 days without use, so a later run would fail.
+
+Keep this bucket private: do not connect a custom domain or enable the `r2.dev` URL. Its files are build inputs. Only the collections built from them are published, under each collection's own licence. Upload only files whose terms let the project keep a copy; NASA's EOSDIS data policy puts no restriction on GHISA.
+
+One-time setup:
+
+1. **Bucket.** `raw-spectral-libraries`, with public access left off.
+2. **Files.** Check the files locally first: `openspeclib download --source ghisa --target build/raw/ghisa` must report the directory without an error. Then, in the bucket, **Objects → Upload**, into a folder `ghisa`, upload `GHISACONUS_2008_001_speclib.csv`, `GHISACASIA_EO1_Hyperion_2007_001.xlsx`, `GHISACASIA_Spectroradiometer_2006_001.xlsx` and `GHISACCVDESIS_2021_001_speclib.xlsx`. With the AWS CLI and a write token for this bucket: `aws s3 cp build/raw/ghisa/ s3://raw-spectral-libraries/ghisa/ --recursive --endpoint-url https://<account id>.r2.cloudflarestorage.com`.
+3. **API token.** **R2 Object Storage → Manage API tokens → Create API token**: permission **Object Read only**, applied to the `raw-spectral-libraries` bucket only. Use a separate token from the data host's: the build job runs the tests and every loader, so it gets read access to this one bucket and nothing more.
+4. **GitHub configuration.** In **Settings → Secrets and variables → Actions**, add the secrets `R2_RAW_ACCESS_KEY_ID` and `R2_RAW_SECRET_ACCESS_KEY` and the variable `R2_RAW_BUCKET` (`raw-spectral-libraries`). The step reuses the `R2_ACCOUNT_ID` secret.
+
+A new GHISA version comes with new file names and checksums. Update `GHISA_FILES` and `GHISA_SHA256`, then upload the new files to the mirror.
 
 ## 3. GitHub Release
 
@@ -157,6 +173,7 @@ The hand-written per-source cards that described the older standalone re-uploads
 
 ## If something goes wrong
 
+- **The download step failed for a manual-download source:** for GHISA, the error names each missing file or each file whose SHA-256 differs from the pinned one. Upload the right files to `raw-spectral-libraries/<source>/` (see "Sources without automatic download") and run the workflow again. If the mirror step warned that it is not configured, check the `R2_RAW_*` secrets and variable.
 - **The R2 upload failed:** fix the cause (often a missing secret or variable; the job names it) and run **Actions → Publish Release Data to R2** for the version. A partial upload is redone; a complete one is left as it is.
 - **The R2 check failed with `HEAD answered 403` and `cf-mitigated: challenge`:** Cloudflare's bot protection challenged the runner. See "R2 data host", step 4, then re-run **Publish Release Data to R2**; the files are already uploaded, so it only re-runs the check.
 - **A data error in a published release:** do not replace assets, the R2 folder or the Hugging Face folder. Fix it, publish a new patch release, and say in the changelog what was wrong and which versions are affected.

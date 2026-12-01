@@ -9,7 +9,9 @@ the transposed ASD sheets (one spectrum per column, metadata rows above a
 sheet with percent values overcorrected below zero at 403 nm.
 """
 
+import hashlib
 import math
+import re
 import shutil
 import urllib.request
 from pathlib import Path
@@ -21,7 +23,9 @@ from openspeclib.loaders import ghisa
 from openspeclib.loaders.ghisa import (
     GHISA_FILES,
     GHISA_LICENSE,
+    GHISA_SHA256,
     HYPERION_BAND_CENTRES_NM,
+    GhisaChecksumError,
     GhisaLoader,
     clean_values,
 )
@@ -184,6 +188,17 @@ def ghisa_dir(tmp_path: Path) -> Path:
     write_casia_asd(tmp_path / GHISA_FILES["GHISACASIA_Spectroradiometer"])
     write_desis(tmp_path / GHISA_FILES["GHISACCVDESIS"])
     return tmp_path
+
+
+@pytest.fixture
+def pinned_to_fixtures(ghisa_dir: Path, monkeypatch) -> Path:
+    """Pin the checksums to the fixture files, so ``download`` accepts them."""
+    hashes = {
+        dataset_id: hashlib.sha256((ghisa_dir / name).read_bytes()).hexdigest()
+        for dataset_id, name in GHISA_FILES.items()
+    }
+    monkeypatch.setattr(ghisa, "GHISA_SHA256", hashes)
+    return ghisa_dir
 
 
 def load(path: Path) -> tuple[GhisaLoader, dict[str, object]]:
@@ -561,7 +576,54 @@ class TestMissingFilesAndDownload:
         assert GHISA_FILES["GHISACONUS"] in result.output
         assert target.is_dir()
 
-    def test_cli_download_succeeds_when_files_present(self, ghisa_dir):
+    def test_cli_download_succeeds_when_files_present(self, pinned_to_fixtures):
+        from click.testing import CliRunner
+
+        from openspeclib.cli import main
+
+        result = CliRunner().invoke(
+            main, ["download", "--source", "ghisa", "--target", str(pinned_to_fixtures)]
+        )
+        assert result.exit_code == 0, result.output
+        assert f"Data directory: {pinned_to_fixtures}" in result.output
+
+    def test_download_returns_directory_when_files_present(self, pinned_to_fixtures):
+        assert GhisaLoader().download(pinned_to_fixtures) == pinned_to_fixtures
+
+    def test_download_accepts_parent_directory(self, pinned_to_fixtures, tmp_path):
+        parent = tmp_path / "raw"
+        shutil.copytree(pinned_to_fixtures, parent / "ghisa", ignore=shutil.ignore_patterns("raw"))
+        assert GhisaLoader().download(parent) == parent / "ghisa"
+
+    def test_pins_cover_every_file(self):
+        assert set(GHISA_SHA256) == set(GHISA_FILES)
+        for digest in GHISA_SHA256.values():
+            assert re.fullmatch(r"[0-9a-f]{64}", digest)
+        assert len(set(GHISA_SHA256.values())) == len(GHISA_SHA256)
+
+    def test_download_rejects_files_that_are_not_the_published_ones(self, ghisa_dir):
+        # The fixtures are not the real V001 files, so every pin fails.
+        with pytest.raises(GhisaChecksumError) as err:
+            GhisaLoader().download(ghisa_dir)
+        message = str(err.value)
+        for name in GHISA_FILES.values():
+            assert name in message
+        assert "Download them again" in message
+
+    def test_download_names_only_the_changed_file(self, pinned_to_fixtures):
+        # A login page saved under the product's name (or a half-copied file
+        # from a mirror) must stop the build before ingest.
+        changed = GHISA_FILES["GHISACCVDESIS"]
+        (pinned_to_fixtures / changed).write_bytes(b"<html>Earthdata Login</html>")
+        with pytest.raises(GhisaChecksumError) as err:
+            GhisaLoader().download(pinned_to_fixtures)
+        message = str(err.value)
+        assert changed in message
+        assert GHISA_FILES["GHISACONUS"] not in message
+        bad = hashlib.sha256(b"<html>Earthdata Login</html>").hexdigest()
+        assert bad in message
+
+    def test_cli_download_reports_checksum_mismatch_without_traceback(self, ghisa_dir):
         from click.testing import CliRunner
 
         from openspeclib.cli import main
@@ -569,11 +631,10 @@ class TestMissingFilesAndDownload:
         result = CliRunner().invoke(
             main, ["download", "--source", "ghisa", "--target", str(ghisa_dir)]
         )
-        assert result.exit_code == 0, result.output
-        assert f"Data directory: {ghisa_dir}" in result.output
-
-    def test_download_returns_directory_when_files_present(self, ghisa_dir):
-        assert GhisaLoader().download(ghisa_dir) == ghisa_dir
+        assert result.exit_code == 1
+        assert not isinstance(result.exception, GhisaChecksumError)
+        assert "Traceback" not in result.output
+        assert "not the published V001 files" in result.output
 
     def test_registered_in_cli(self):
         from openspeclib.cli import LOADERS, _get_loader

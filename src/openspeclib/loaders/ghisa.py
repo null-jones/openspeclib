@@ -20,7 +20,9 @@ own DOI, user guide and Algorithm Theoretical Basis Document (ATBD):
 The collection ``ghisa`` is aggregated: each of the four files is a dataset
 (``dataset_id``) with its product's DOI and citation. LP DAAC needs an
 Earthdata login to download the files, so they are placed by hand
-(:attr:`GhisaLoader.supports_auto_download` is ``False``).
+(:attr:`GhisaLoader.supports_auto_download` is ``False``), and the release
+workflow copies them from a private mirror. :meth:`GhisaLoader.download`
+checks each file against its SHA-256 in :data:`GHISA_SHA256`.
 
 Evidence for each mapping (the documents are on the LP DAAC product pages):
 
@@ -96,6 +98,7 @@ from __future__ import annotations
 
 import csv
 import datetime as _dt
+import hashlib
 import logging
 import math
 import re
@@ -156,6 +159,17 @@ GHISA_FILES: dict[str, str] = {
     CASIA_HYPERION: "GHISACASIA_EO1_Hyperion_2007_001.xlsx",
     CASIA_ASD: "GHISACASIA_Spectroradiometer_2006_001.xlsx",
     CCV_DESIS: "GHISACCVDESIS_2021_001_speclib.xlsx",
+}
+
+# SHA-256 of each V001 file as LP DAAC serves it. Checked against NASA's CMR
+# granule metadata on 2026-12-01: every file's size matches, and so does the
+# SHA-512 CMR gives for the DESIS file (the other granules carry no checksum).
+# A file that differs is a login page, a partial download or another version.
+GHISA_SHA256: dict[str, str] = {
+    CONUS: "56f1db1487706dba4db3a2bc1e94e3c2d8824e28252c72c59fe77fadbf3a69fa",
+    CASIA_HYPERION: "e84a02bf1994b6ff62bbd91df5e313cfda568996a7803b05e6411fca1e280c9d",
+    CASIA_ASD: "0a015c3998fa7b29ae6a8733e0b8adb19a2fc75543234bf2d0aa763850639f85",
+    CCV_DESIS: "8a3cae283eea7d9fa0f6604829ec6db04fdeadd1df2e74174205723d29e35834",
 }
 
 # Earthdata catalogue pages, where the files are downloaded (Earthdata login).
@@ -388,6 +402,10 @@ _HYPERION_SHEET_DATE = re.compile(r"Hyperion\s+(?P<day>\d{1,2})(?P<mon>[A-Za-z]{
 
 class GhisaFormatError(ValueError):
     """A GHISA file does not have the layout the loader expects."""
+
+
+class GhisaChecksumError(ValueError):
+    """A GHISA file is not the published V001 file (its SHA-256 differs)."""
 
 
 # ---------------------------------------------------------------------------
@@ -1222,6 +1240,22 @@ def _manual_download_message(target: Path, missing: Sequence[str]) -> str:
     )
 
 
+def _sha256(path: Path) -> str:
+    """Return the SHA-256 hex digest of a file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The digest.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 class GhisaLoader(BaseLoader):
     """Loader for the GHISA products (CONUS, Central Asia, California Central Valley DESIS)."""
 
@@ -1314,13 +1348,28 @@ class GhisaLoader(BaseLoader):
         Raises:
             FileNotFoundError: If any file is missing; the message lists the
                 files, the Earthdata product pages and the target directory.
+            GhisaChecksumError: If a file's SHA-256 is not the one in
+                :data:`GHISA_SHA256`.
         """
         target_dir.mkdir(parents=True, exist_ok=True)
         base = self._base_dir(target_dir)
         missing = [name for name in GHISA_FILES.values() if not (base / name).is_file()]
         if missing:
             raise FileNotFoundError(_manual_download_message(target_dir, missing))
-        logger.info("All GHISA files present in %s", base)
+        wrong = [
+            f"{name} (SHA-256 {actual}, expected {GHISA_SHA256[dataset_id]})"
+            for dataset_id, name in GHISA_FILES.items()
+            if (actual := _sha256(base / name)) != GHISA_SHA256[dataset_id]
+        ]
+        if wrong:
+            raise GhisaChecksumError(
+                f"GHISA files in {base} are not the published V001 files: "
+                + "; ".join(wrong)
+                + ". Download them again from the LP DAAC product pages: an Earthdata "
+                "login page saved under the file name, or an interrupted download, "
+                "looks like this."
+            )
+        logger.info("All GHISA files present and verified in %s", base)
         return base
 
     @staticmethod
@@ -1463,6 +1512,8 @@ __all__ = [
     "GhisaLoader",
     "GHISA_FILES",
     "GHISA_PRODUCT_PAGES",
+    "GHISA_SHA256",
+    "GhisaChecksumError",
     "HYPERION_BAND_CENTRES_NM",
     "clean_values",
 ]

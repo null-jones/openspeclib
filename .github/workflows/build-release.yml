@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       sources:
-        description: "Comma-separated sources to include (usgs,ecostress,ecosis,relab,asu_tes,bishop,ossl), or 'all' for the released sources (usgs,ecostress,ecosis)"
+        description: "Comma-separated sources to include (usgs,ecostress,ecosis,relab,asu_tes,bishop,ossl,dlr_german_urban,madlib,slum,ghisa), or 'all' for the released sources (usgs,ecostress,ecosis)"
         required: false
         default: "all"
         type: string
@@ -55,7 +55,8 @@ jobs:
         run: |
           if [ "${{ inputs.sources }}" = "all" ]; then
             # Only the collections OpenSpecLib releases; reserved sources (relab,
-            # asu_tes, bishop, ossl) ship only when named explicitly.
+            # asu_tes, bishop, ossl, dlr_german_urban, madlib, slum, ghisa) ship
+            # only when named explicitly.
             echo "list=usgs,ecostress,ecosis" >> "$GITHUB_OUTPUT"
           else
             echo "list=${{ inputs.sources }}" >> "$GITHUB_OUTPUT"
@@ -72,14 +73,50 @@ jobs:
           restore-keys: |
             raw-sources-
 
+      # Sources that cannot be downloaded automatically (GHISA needs an
+      # Earthdata login; RELAB, ASU TES and Bishop are placed by hand) are
+      # copied from the private raw-source bucket, s3://$R2_RAW_BUCKET/<source>/,
+      # laid out as ./raw/<source>. The download step then checks them (GHISA
+      # against pinned SHA-256 hashes). Setup: docs/publishing.md, "Raw-source
+      # mirror". The read-only token is given to this step only.
+      - name: Copy manual-download sources from the raw-source mirror
+        env:
+          SOURCE_LIST: ${{ steps.sources.outputs.list }}
+          R2_RAW_BUCKET: ${{ vars.R2_RAW_BUCKET }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RAW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RAW_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not take every checksum newer AWS CLI versions send by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          IFS=',' read -ra SOURCES <<< "$SOURCE_LIST"
+          for source in "${SOURCES[@]}"; do
+            source=$(echo "$source" | xargs)
+            manual=$(python -c 'import sys; from openspeclib.cli import _get_loader; print("no" if _get_loader(sys.argv[1]).supports_auto_download else "yes")' "$source")
+            [ "$manual" = yes ] || continue
+            if [ -z "$R2_RAW_BUCKET" ] || [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+              echo "::warning::$source needs a manual download and the raw-source mirror is not configured (docs/publishing.md); using only what the cache restored"
+              continue
+            fi
+            echo "::group::Copying $source from the raw-source mirror"
+            aws s3 cp "s3://$R2_RAW_BUCKET/$source/" "./raw/$source/" --recursive --only-show-errors \
+              --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+            ls -l "./raw/$source"
+            echo "::endgroup::"
+          done
+
       - name: Download source libraries
         run: |
           IFS=',' read -ra SOURCES <<< "${{ steps.sources.outputs.list }}"
           for source in "${SOURCES[@]}"; do
             source=$(echo "$source" | xargs)
             echo "::group::Downloading $source"
-            # relab, asu_tes and bishop need manual placement; their
-            # download step prints instructions and leaves the directory empty.
+            # Manual-download sources were copied from the mirror above. GHISA's
+            # download checks its files and fails if any is missing or differs;
+            # relab, asu_tes and bishop print instructions, and an empty
+            # directory fails the ingest step.
             openspeclib download --source "$source" --target "./raw/$source"
             echo "::endgroup::"
           done
@@ -91,7 +128,7 @@ jobs:
           for source in "${SOURCES[@]}"; do
             source=$(echo "$source" | xargs)
             input_dir="./raw/$source"
-            file_count=$(find "$input_dir" -type f \( -name "*.txt" -o -name "*.csv" -o -name "*.asc" -o -name "*.tab" -o -name "*.json" \) 2>/dev/null | head -1 | wc -l)
+            file_count=$(find "$input_dir" -type f \( -name "*.txt" -o -name "*.csv" -o -name "*.asc" -o -name "*.tab" -o -name "*.json" -o -name "*.xlsx" \) 2>/dev/null | head -1 | wc -l)
             # A requested source that yields nothing fails the build: a
             # release must never silently lose a collection.
             if [ "$file_count" -eq 0 ]; then

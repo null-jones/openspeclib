@@ -103,9 +103,10 @@ def download(source: str, target: Path) -> None:
         click.echo(f"Downloading {source} to {target}...")
     try:
         result_path = loader.download(target)
-    except FileNotFoundError as exc:
-        # A manual-download loader whose files are not in place (e.g. GHISA)
-        # explains where to get them; show that without a traceback.
+    except (FileNotFoundError, ValueError) as exc:
+        # A manual-download loader whose files are missing or are not the
+        # published ones (e.g. GHISA's checksum check) explains what to fetch;
+        # show that without a traceback.
         raise click.ClickException(str(exc)) from exc
     click.echo(f"Data directory: {result_path}")
 
