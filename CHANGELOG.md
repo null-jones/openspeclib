@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
+47,552 spectra in seven collections, in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, unchanged). The USGS, ECOSTRESS and EcoSIS collections are built by the same loaders as in 0.2.0. MADLib and EcoSIS both include some of the same marine-debris measurements, under different ids.
+
 ### Added
 
 - Four new collections in the release data: `dlr_german_urban`, `madlib`, `slum` and `ghisa` (loaders below).
@@ -17,6 +21,12 @@ Two version numbers are involved:
 - SLUM loader (`slum`): the Spectral Library of impervious Urban Materials (Kotthaus et al. 2014; Zenodo doi:10.5281/zenodo.4263842, MPL-2.0), 74 urban material samples, each with a short-wave reflectance (`biconical`) and a long-wave emissivity (`directional`) spectrum linked through `extra.paired_spectrum_id`, 148 spectra in all. Automatic download from Zenodo with MD5 verification.
 - GHISA loader (`ghisa`): the USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops from NASA LP DAAC, one dataset per product file: GHISACONUS (EO-1 Hyperion, 6,988 spectra), GHISACASIA Hyperion (1,257) and ASD spectroradiometer (357 of 361; one headerless broken column and three spectra unusable as a whole left out), and GHISACCVDESIS (DESIS, 1,351); 9,953 spectra in all. Files are placed by hand (Earthdata login). Reading the `.xlsx` products needs `openpyxl`, added to the `build` and `dev` extras.
 - Release workflow: sources that cannot be downloaded automatically (GHISA, RELAB, ASU TES, Bishop) are copied from a private R2 bucket of raw source files before the download step ([docs/publishing.md](docs/publishing.md)). `openspeclib download --source ghisa` checks each GHISA file against its pinned SHA-256 and fails if one is missing or differs.
+
+### Changed
+
+- Viewer: collection files are read from a Cloudflare R2 data host (`data.elliej.dev`) instead of GitHub Pages, whose gzip responses broke HTTP Range reads; where Range reads fail, the viewer downloads the file whole. The release workflow copies each release to R2 and checks the host serves it for Range reads (`scripts/check_data_host.sh`).
+- Viewer: resampling to several sensors at once, with each sensor's bands and bandwidths drawn under the plot; layout fits 1080p screens.
+- Viewer: collection footers are preloaded, so the first spectrum from a collection loads faster.
 
 ### Fixed
 
@@ -149,7 +159,8 @@ The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specificat
 
 - First release: Pydantic data model, loaders for USGS Speclib 07, ECOSTRESS, RELAB, ASU TES and Bishop, a JSON catalog with Parquet spectra, the `openspeclib` CLI (download, ingest, combine, validate), CI and a release workflow.
 
-[Unreleased]: https://github.com/null-jones/openspeclib/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/null-jones/openspeclib/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/null-jones/openspeclib/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/null-jones/openspeclib/compare/v0.0.7...v0.2.0
 [0.0.7]: https://github.com/null-jones/openspeclib/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/null-jones/openspeclib/compare/v0.0.5...v0.0.6
