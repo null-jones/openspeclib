@@ -32,7 +32,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-build = []
+# Building collections: the GHISA loader reads .xlsx products with openpyxl.
+build = ["openpyxl>=3.1"]
 # Remote (http/https) reads in openspeclib.reader.
 remote = ["duckdb>=1.1"]
 dev = [
@@ -47,6 +48,8 @@ dev = [
     "duckdb>=1.1",
     # Checks in tests/test_convert.py that exported ENVI libraries open in Spectral Python.
     "spectral>=0.23",
+    # GHISA loader tests read .xlsx fixtures.
+    "openpyxl>=3.1",
 ]
 
 [project.scripts]
@@ -125,6 +128,11 @@ strict = true
 # the storage-layer boundary; openspeclib.storage narrows back to Pydantic
 # models before exposing anything to the rest of the codebase.
 module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# openpyxl (GHISA .xlsx products) ships no type information.
+module = ["openpyxl", "openpyxl.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

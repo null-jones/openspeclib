@@ -27,6 +27,10 @@ LOADERS = {
     "bishop": "openspeclib.loaders.bishop:BishopLoader",
     "ecosis": "openspeclib.loaders.ecosis:EcosisLoader",
     "ossl": "openspeclib.loaders.ossl:OsslLoader",
+    "dlr_german_urban": "openspeclib.loaders.dlr_german_urban:DlrGermanUrbanLoader",
+    "madlib": "openspeclib.loaders.madlib:MadlibLoader",
+    "slum": "openspeclib.loaders.slum:SlumLoader",
+    "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
 }
 
 
@@ -97,7 +101,13 @@ def download(source: str, target: Path) -> None:
         )
     else:
         click.echo(f"Downloading {source} to {target}...")
-    result_path = loader.download(target)
+    try:
+        result_path = loader.download(target)
+    except (FileNotFoundError, ValueError) as exc:
+        # A manual-download loader whose files are missing or are not the
+        # published ones (e.g. GHISA's checksum check) explains what to fetch;
+        # show that without a traceback.
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"Data directory: {result_path}")
 
 

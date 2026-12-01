@@ -23,9 +23,13 @@ openspeclib download --source <source> --target raw/<source>
 | `ecostress` | `ecostress` | Hugging Face mirror of the JPL archive | yes |
 | `ecosis` | `ecosis` | EcoSIS API, one JSON bundle per curated package | yes |
 | `ossl` | `ossl` | Three compressed CSV tables on Google Cloud Storage | yes |
+| `dlr_german_urban` | `dlr_german_urban` | Zenodo record 12192460 (ENVI library `DLR.sli`/`DLR.hdr` and `lut.csv`), MD5-verified | yes |
+| `madlib` | `madlib` | 4TU.ResearchData (two CSV files and the ReadMe, checked against the published MD5s) | yes |
+| `slum` | `slum` | Zenodo record 4263842 (two CSVs and the documentation PDF), MD5-verified | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
+| `ghisa` | `ghisa` | NASA Earthdata / LP DAAC (Earthdata login) | no: place the four product files in the target directory; `download` lists them |
 
 Downloads skip files that are already complete, so a re-run fetches only what is missing. The EcoSIS downloader retries rate limits and server errors, and never leaves a partial bundle; see [ecosis-curation.md](ecosis-curation.md#download).
 
@@ -106,6 +110,42 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### DLR German urban image library (`dlr_german_urban`)
+
+- Image spectra: single HyMap pixels of urban surface materials from airborne scenes of Dresden, Potsdam and Munich, read from the ENVI library with the `openspeclib convert` ENVI reader. Wavelengths stay in `um` (113 bands, 0.455–2.449 µm; the source axis already leaves out the water-vapour regions, so there are no bad bands to mask). The header's `fwhm` (a uniform 0.015 µm) goes to `bandpass_fwhm`.
+- Reflectance: the header states `reflectance scale factor = 1.0` and the values are fractions, so they are not rescaled; `extra.source_reflectance_divisor` is 1. The loader fails if the data's median is not a fraction.
+- Geometry `hemispherical_directional`, instrument type `imaging_spectrometer`: atmospherically corrected pixels of sunlit scenes are hemispherical-directional reflectance factors, the rule used for satellite surface-reflectance pixels. `extra.geometry_rule` gives the evidence: the Zenodo record, Heiden et al. 2007 (empirical line calibration of the 1999 Dresden and Potsdam scenes, MODTRAN-based correction of the 2000 and 2003 Dresden scenes) and Jilge et al. 2017 (ATCOR-4 with nadir normalisation for Munich).
+- Material category from the GENLIB material group of each class code (Mineral → `soil`; Plastic, Ceramic, Metal → `man_made`; Vegetation; Water). The class code, its description and the three source label sets (`eagle_lcc`, `genlib_material_group`, `genlib_artificial_material_type`) are kept in `extra`. A spectrum whose header labels disagree with `lut.csv`, whose class is unknown, or whose name repeats another's id is rejected and fails the ingest.
+- `original_id` is the header's spectrum name verbatim (`rtil   [12]`; the last name of each class lacks its `]`, flagged `extra.source_name_missing_closing_bracket`); the local id is `{code}_{index}`. Spectra whose values are identical to others of the same class are all kept and list each other in `extra.identical_values_original_ids`. The scene (city and date) of a spectrum is not recorded in the source.
+
+### MADLib (`madlib`)
+
+- One record per sample, local id `{DatasetNumber}_{SampleNumber}`: MADLib's `Mean` row, flagged `averaged`, with the sample's `StDev` row as `values_stddev`, or its `Single` row for samples without replicates. `Median` rows and `Mean` rows in which every band is NaN are left out (`inclusion: subset`). Each of MADLib's 13 source datasets is a dataset (`ds01` to `ds13`). Licence CC-BY-4.0.
+- Reflectance in nm, stored as published: MADLib states no unit, but its values are fractions (the whole file lies between about −0.02 and 1.96; white pellets and panels reach 0.9–1.0), so `extra.source_reflectance_divisor` is 1. The NaN padding to MADLib's common 280–2500 nm axis is trimmed at either end; nothing is resampled.
+- Geometry comes from each sample's own setup metadata (`Setting`, `Lighting`, `FoV (deg)`; ESSD section 2.4.6), recorded in `extra.geometry_rule`: indoors under halogen lamps with a stated field of view is `biconical` (`indoor_lamp_conical_view`), outdoors under sunlight with a stated field of view is `hemispherical_conical` (`outdoor_sun_conical_view`), anything else `unknown`. `measurement_reference` comes from the `Reference Standard` panel (`spectralon`, `barium_sulfate`, `ptfe`).
+- Plastics and other debris are `man_made`, with the polymer (or object type) as subcategory; wood and cork are `npv`, a background measured under water is `water`, and a dry background or reference panel is `other`. Polymer, object, colour, size, weathering, aqueous state (dry, wet, floating, submerged), water type and the rest of the per-sample metadata are in `extra`; MADLib's ">50% NaN" flag is also in `quality_notes`.
+### SLUM (`slum`)
+
+- Two wide CSVs (a `wavelength` column, then one column per sample): short-wave reflectance (`LUMA_SLUM_SW.csv`, `nm`, percent, divided by 100 with `extra.source_reflectance_divisor` = 100) and long-wave emissivity (`LUMA_SLUM_IR.csv`, `um`, already a fraction). The loader checks that each axis lies in its documented range and that each spectrum's values agree with the stated scale, and fails the ingest otherwise.
+- One record per sample and region: `slum:{sample}_sw` and `slum:{sample}_lw`. Both share `original_id` and `sample_id` (the upstream sample id, e.g. `L001u`) and point to each other through `extra.paired_spectrum_id`.
+- Sample metadata (class, material, colour, status, dimensions) is transcribed from the data sheets of the SLUM documentation into `src/openspeclib/loaders/slum_samples.json`. All samples are urban construction materials: `material_category` is `man_made`, with the sheet's class in `material_subcategory`.
+- Every spectrum is the average of the laboratory measurements of the sample (documentation, page 3): processing flag `averaged`, venue `laboratory`.
+- Short-wave geometry is `biconical`: the authors call their laboratory spectra "bi-conical reflectance observations" (EMS2013-243). Instrument: SVC HR-1024 (`field_spectrometer`). `extra.geometry_rule` and `extra.source_geometry_term` record the evidence.
+- Long-wave geometry is `directional`: emissivity from a portable MIDAC FTIR calibrated against blackbodies (`ftir`, `measurement_reference` `blackbody`), as for `asu_tes`.
+- The download fetches the three files of the record, checks each against the size and MD5 that Zenodo publishes, writes atomically and skips files already complete.
+### GHISA (`ghisa`)
+
+The USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops, from NASA LP DAAC. LP DAAC needs an Earthdata login, so the four files are placed by hand; `openspeclib download --source ghisa` checks that they are there and are the published V001 files (SHA-256), and otherwise lists them with their product pages. The release workflow copies them from a private mirror ([publishing](publishing.md)). Each file is a dataset: `GHISACONUS` (EO-1 Hyperion, conterminous US, 2008–2015), `GHISACASIA_Hyperion` (EO-1 Hyperion, Uzbekistan, three 2007 scenes), `GHISACASIA_Spectroradiometer` (field ASD spectra, Uzbekistan, 2006–2007) and `GHISACCVDESIS` (DESIS on the ISS, California's Central Valley, August 2021–2023). Reading the `.xlsx` files needs `openpyxl` (in the `build` and `dev` extras). The evidence for each point below is quoted in `src/openspeclib/loaders/ghisa.py`.
+
+- **Scale.** Hyperion and DESIS values are percent surface reflectance (GHISACONUS processing code multiplies by 100; GHISACASIA ATBD "surface reflectance (%)"; GHISACCVDESIS user guide "percent surface reflectance (0-100%)") and are divided by 100. The ASD spectra are already fractions and are not rescaled. Every spectrum is checked against its product's scale, and a mismatch fails the ingest.
+- **Wavelengths.** GHISACONUS column labels (`X427` …) and the ASD and DESIS wavelength rows are kept as published (nm). The GHISACASIA Hyperion sheets name Hyperion band numbers; these become the nominal band centres from GHISA's own processing code (they agree with the GHISACONUS labels to within 0.5 nm), with the band numbers in `extra.hyperion_bands`.
+- **Missing and invalid bands.** `NA` and blank cells are NaN (`extra.source_missing_band_count`); in GHISACONUS these are the noisy bands the ATBD removed. ASD values of exactly 0 are fills (runs over whole detector ranges and water bands) and are masked. After scaling, values outside the reflectance warning window (−0.05 to 1.2) are masked: ASD water-absorption spikes and DESIS edge bands at 403–410 nm overcorrected to −73 %. `extra.masked_bands` lists each masked band with its source value.
+- **Geometry.** Hyperion and DESIS pixels are surface reflectance of sunlit ground seen from orbit: `hemispherical_directional`, with the reason in `extra.geometry_rule`. The GHISACASIA documents do not describe the ASD foreoptic or illumination, so the ASD spectra are `unknown`.
+- **Processing.** GHISACONUS spectra are flagged `smoothed` (3-band moving average); the ASD spectra `resampled` (1 nm averaged to 10 nm).
+- **Material.** Crops are `vegetation` with the source's crop label as the name. The DESIS `fallow` and `other` classes are land-cover classes of the Cropland Data Layer, not crops, and are `other` with the class in `material_subcategory`.
+- **Metadata in `extra`.** Crop label, growth stage and FAO agroecological zone (GHISACONUS), Hyperion scene id, study area and plot id, ASD day of year and corrected plot id, coordinates as `latitude`/`longitude`. The 2007 ASD sheets give UTM metres under `Lat`/`Long` without a zone; they are kept as `utm_northing_m`/`utm_easting_m`.
+- **Left out.** One ASD column (`Cotton_Reflectance_Kuva_2006` column BI) has no `Reflectance` header and no usable spectrum; columns like it are excluded. Three labelled ASD spectra are also left out by id, because each is unusable as a whole rather than band by band: `Wheat_Reflectance_Galaba_2006/W3B/127` (flat at 0.85–1.2, like a reference panel), `Cotton_Reflectance_Kuva_2006/C5A/221` (near-infrared plateau of 1.26–1.34) and `Wheat_Reflectance_Gal&Kuv_2007/GW2B/233` (no red absorption, 0.8–0.96 from 801 to 1651 nm). They are listed rather than caught by a threshold, since healthy cotton canopies also reach 0.95 in the near infrared. The dataset and collection are marked `subset`, with each left-out spectrum and its reason in `inclusion_notes`.
 
 ## 3. Combine
 

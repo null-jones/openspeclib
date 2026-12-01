@@ -9,6 +9,19 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- Four new collections in the release data: `dlr_german_urban`, `madlib`, `slum` and `ghisa` (loaders below).
+- Loader for the DLR German image spectral library of urban surface materials (`dlr_german_urban`, Zenodo record 12192460, CC BY 4.0): 5,102 HyMap image spectra of roofing, pavement, soil, vegetation and water from Dresden, Potsdam and Munich, downloaded with MD5 verification and read with the ENVI reader.
+- Loader for MADLib, the MArine Debris hyperspectral reference Library collection (`madlib`, 4TU.ResearchData, CC BY 4.0): one spectrum per sample (mean with standard deviation, or single), 2,680 spectra from 13 source datasets, with geometry from each sample's setup metadata and its polymer, weathering and aqueous state in `extra`.
+- SLUM loader (`slum`): the Spectral Library of impervious Urban Materials (Kotthaus et al. 2014; Zenodo doi:10.5281/zenodo.4263842, MPL-2.0), 74 urban material samples, each with a short-wave reflectance (`biconical`) and a long-wave emissivity (`directional`) spectrum linked through `extra.paired_spectrum_id`, 148 spectra in all. Automatic download from Zenodo with MD5 verification.
+- GHISA loader (`ghisa`): the USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops from NASA LP DAAC, one dataset per product file: GHISACONUS (EO-1 Hyperion, 6,988 spectra), GHISACASIA Hyperion (1,257) and ASD spectroradiometer (357 of 361; one headerless broken column and three spectra unusable as a whole left out), and GHISACCVDESIS (DESIS, 1,351); 9,953 spectra in all. Files are placed by hand (Earthdata login). Reading the `.xlsx` products needs `openpyxl`, added to the `build` and `dev` extras.
+- Release workflow: sources that cannot be downloaded automatically (GHISA, RELAB, ASU TES, Bishop) are copied from a private R2 bucket of raw source files before the download step ([docs/publishing.md](docs/publishing.md)). `openspeclib download --source ghisa` checks each GHISA file against its pinned SHA-256 and fails if one is missing or differs.
+
+### Fixed
+
+- `combine` no longer lists spectra of collections added after v0 in `id-migration.csv`. It assumed every collection had v0 ids `{collection}:{original_id}`, so a new collection got rows mapping ids that never existed to its real ids.
+
 ## [0.2.0] - 2026-10-30
 
 The first release in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, [RFC 0001](docs/rfcs/0001-format-v1.md)). It also fixes data errors present in every earlier release, so users of v0.0.x releases should switch rather than keep the old files. The release holds 29,669 spectra: USGS Spectral Library Version 7 (2,457), ECOSTRESS (3,451) and a curated EcoSIS collection (23,761).
