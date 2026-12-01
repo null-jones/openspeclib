@@ -479,6 +479,21 @@ class TestDownload:
         with pytest.raises(RuntimeError, match="HTTP 503"):
             download_file(_source(self.DATA), tmp_path / "file.csv")
 
+    def test_loader_download_resumes_after_a_dropped_connection(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(madlib, "MADLIB_FILES", (_source(self.DATA),))
+        calls = self._patch(
+            monkeypatch,
+            [
+                urllib.error.HTTPError("https://data.4tu.nl/x", 503, "Unavailable", {}, None),
+                _FailingResponse(self.DATA[:1000], ConnectionResetError("reset")),
+                _FakeResponse(self.DATA[1000:], status=206),
+            ],
+        )
+        MadlibLoader().download(tmp_path)
+        assert (tmp_path / "file.csv").read_bytes() == self.DATA
+        assert calls[2]["Range"] == "bytes=1000-"
+        assert not (tmp_path / "file.csv.part").exists()
+
     def test_loader_download_fetches_every_file(self, tmp_path, monkeypatch):
         fetched = []
         monkeypatch.setattr(madlib, "download_file", lambda s, d: fetched.append((s.name, d)))

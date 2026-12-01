@@ -77,12 +77,20 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from openspeclib.loaders.base import BaseLoader, mask_invalid_values, spectrum_id
+from openspeclib.loaders.base import (
+    BaseLoader,
+    TransientDownloadError,
+    is_transient_http_status,
+    mask_invalid_values,
+    retry_transient,
+    spectrum_id,
+)
 from openspeclib.models import (
     CollectionInfo,
     DatasetInfo,
@@ -880,7 +888,7 @@ class MadlibLoader(BaseLoader):
         """
         target_dir.mkdir(parents=True, exist_ok=True)
         for source in MADLIB_FILES:
-            download_file(source, target_dir / source.name)
+            retry_transient(partial(download_file, source, target_dir / source.name), source.name)
         return target_dir
 
     def load(self, source_dir: Path) -> Iterator[SpectrumRecord]:
@@ -1209,8 +1217,10 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
         timeout: Socket timeout in seconds.
 
     Raises:
-        RuntimeError: On an HTTP or network error, when the download stops
-            short (the partial file is kept for the next run), or when the
+        TransientDownloadError: On HTTP 429 or 5xx, a network error or a
+            download that stops short (the partial file is kept, so
+            :meth:`MadlibLoader.download`'s next attempt resumes it).
+        RuntimeError: On any other HTTP error, or when the
             downloaded file is longer than published or its MD5 differs (the
             partial file is deleted in those cases).
     """
@@ -1250,18 +1260,19 @@ def download_file(source: SourceFile, dest: Path, *, timeout: float = 120.0) -> 
             part.unlink(missing_ok=True)  # stale .part: retry from scratch once
             download_file(source, dest, timeout=timeout)
             return
-        raise RuntimeError(f"{source.url}: HTTP {exc.code} {exc.reason}") from exc
+        error = TransientDownloadError if is_transient_http_status(exc.code) else RuntimeError
+        raise error(f"{source.url}: HTTP {exc.code} {exc.reason}") from exc
     except urllib.error.URLError as exc:
-        raise RuntimeError(f"{source.url}: {exc.reason}") from exc
+        raise TransientDownloadError(f"{source.url}: {exc.reason}") from exc
     except (OSError, http.client.HTTPException) as exc:
         # A timeout or dropped connection mid-body: keep the .part to resume.
-        raise RuntimeError(
+        raise TransientDownloadError(
             f"{source.name}: download interrupted ({type(exc).__name__}: {exc}); "
             "re-run to resume"
         ) from exc
     size = part.stat().st_size
     if size < source.size:
-        raise RuntimeError(
+        raise TransientDownloadError(
             f"{source.name}: download stopped at {size} of {source.size} bytes; re-run to resume"
         )
     if size != source.size:

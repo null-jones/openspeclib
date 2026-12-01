@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Fixed
+
+- The DLR, MADLib and SLUM downloads retry transient failures (HTTP 429 and 5xx, timeouts, dropped connections) up to five times with backoff; MADLib resumes a cut-off file. A single HTTP 500 from Zenodo failed the first 0.3.0 release build. The release workflow now saves its raw-data cache after the download step even if a later step fails.
+
 ## [0.3.0] - 2026-12-01
 
 47,552 spectra in seven collections, in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, unchanged). The USGS, ECOSTRESS and EcoSIS collections are built by the same loaders as in 0.2.0. MADLib and EcoSIS both include some of the same marine-debris measurements, under different ids.

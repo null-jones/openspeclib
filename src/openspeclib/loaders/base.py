@@ -18,12 +18,14 @@ resolves the (rare) collisions this can cause deterministically.
 """
 
 import hashlib
+import logging
 import math
 import re
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Sequence
+from typing import Any, Callable, Iterable, Iterator, Sequence, TypeVar
 
 from openspeclib.models import (
     LOCAL_ID_ALLOWED,
@@ -265,6 +267,81 @@ def monotonic_axis(
     """
     axis = sort_by_wavelength(wavelengths, values)
     return axis.wavelengths, axis.arrays[0] or [], axis.extra(wavelengths)
+
+
+logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
+
+# Attempts per file for downloads that fail transiently, and the backoff
+# between them: 5, 10, 20, 40 s (75 s in all before giving up).
+DOWNLOAD_ATTEMPTS = 5
+_RETRY_FIRST_DELAY_S = 5.0
+_RETRY_MAX_DELAY_S = 60.0
+
+
+class TransientDownloadError(RuntimeError):
+    """A download failed in a way that may succeed if tried again.
+
+    Raised for HTTP 429 and 5xx responses, timeouts, refused or dropped
+    connections and bodies cut short. A checksum mismatch or a 4xx response
+    other than 429 is a plain ``RuntimeError``: trying again would not help.
+    """
+
+
+def is_transient_http_status(status: int) -> bool:
+    """Whether a failed HTTP response is worth retrying.
+
+    Args:
+        status: HTTP status code.
+
+    Returns:
+        ``True`` for 429 (rate limited) and any 5xx server error.
+    """
+    return status == 429 or 500 <= status <= 599
+
+
+def _sleep(seconds: float) -> None:
+    """Wait between download attempts (replaced in tests).
+
+    Args:
+        seconds: Time to wait.
+    """
+    time.sleep(seconds)
+
+
+def retry_transient(fetch: Callable[[], _T], what: str, attempts: int = DOWNLOAD_ATTEMPTS) -> _T:
+    """Call ``fetch``, retrying with backoff while it fails transiently.
+
+    Args:
+        fetch: The download to run; it raises :class:`TransientDownloadError`
+            when a retry could succeed.
+        what: Name of what is downloaded, for the log.
+        attempts: Total number of attempts.
+
+    Returns:
+        What ``fetch`` returns.
+
+    Raises:
+        TransientDownloadError: From the last attempt, when every attempt failed.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return fetch()
+        except TransientDownloadError as exc:
+            if attempt == attempts:
+                raise
+            delay = min(_RETRY_FIRST_DELAY_S * 2 ** (attempt - 1), _RETRY_MAX_DELAY_S)
+            logger.warning(
+                "%s: %s; trying again in %.0f s (attempt %d of %d)",
+                what,
+                exc,
+                delay,
+                attempt + 1,
+                attempts,
+            )
+            _sleep(delay)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 class BaseLoader(ABC):

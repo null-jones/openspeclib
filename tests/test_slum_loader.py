@@ -357,6 +357,40 @@ class TestDownload:
         assert out == tmp_path / "raw"
         assert {p.name: p.read_bytes() for p in out.iterdir()} == files
 
+    def test_loader_download_retries_server_errors(self, tmp_path: Path, monkeypatch) -> None:
+        files = {"a.csv": b"aaa"}
+        monkeypatch.setattr(slum, "ZENODO_FILES", tuple(_spec(n, p) for n, p in files.items()))
+        outcomes: list = [
+            urllib.error.HTTPError("u", 502, "Bad Gateway", {}, None),
+            ConnectionResetError("reset by peer"),
+            _FakeResponse(b"aaa"),
+        ]
+
+        def flaky(request, timeout):
+            result = outcomes.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(slum.urllib.request, "urlopen", flaky)
+        out = SlumLoader().download(tmp_path / "raw")
+        assert (out / "a.csv").read_bytes() == b"aaa"
+        assert outcomes == []
+        assert [p.name for p in out.iterdir()] == ["a.csv"]
+
+    def test_loader_download_does_not_retry_not_found(self, tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setattr(slum, "ZENODO_FILES", (_spec("a.csv", b"aaa"),))
+        calls = []
+
+        def missing(request, timeout):
+            calls.append(1)
+            raise urllib.error.HTTPError(request.full_url, 404, "NOT FOUND", {}, None)
+
+        monkeypatch.setattr(slum.urllib.request, "urlopen", missing)
+        with pytest.raises(RuntimeError, match="HTTP 404"):
+            SlumLoader().download(tmp_path / "raw")
+        assert calls == [1]
+
     def test_published_checksums_cover_the_data_files(self) -> None:
         names = {f.name for f in slum.ZENODO_FILES}
         assert {SW_REGION.file_name, LW_REGION.file_name} <= names
