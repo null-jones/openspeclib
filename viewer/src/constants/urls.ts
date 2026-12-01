@@ -2,7 +2,7 @@ const BASE = import.meta.env.BASE_URL;
 
 // The deploy workflow and scripts/deploy_local.sh read this exact line to
 // pick the GitHub release to download; keep its form.
-export const OPENSPECLIB_VERSION = '0.2.0';
+export const OPENSPECLIB_VERSION = '0.3.0';
 export const RELEASE_URL = `https://github.com/null-jones/openspeclib/releases/tag/v${OPENSPECLIB_VERSION}`;
 
 /**
