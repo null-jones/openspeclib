@@ -73,7 +73,7 @@ Both functions accept an `http(s)://` URL. The reader then uses DuckDB (the `rem
 ```python
 import openspeclib
 
-base = "https://github.com/null-jones/openspeclib/releases/download/v0.2.0"
+base = "https://github.com/null-jones/openspeclib/releases/download/v0.3.0"
 index = openspeclib.open_index(f"{base}/openspeclib-index.parquet")
 spectrum = index.get(index.search(material="kaolinite")["id"][0].as_py())
 ```
@@ -154,7 +154,7 @@ WHERE key = 'openspeclib';
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SELECT id, wavelength_unit, wavelengths, "values"
-FROM 'https://github.com/null-jones/openspeclib/releases/download/v0.2.0/usgs_splib07.parquet'
+FROM 'https://github.com/null-jones/openspeclib/releases/download/v0.3.0/usgs_splib07.parquet'
 WHERE id = 'usgs_splib07:splib07a_Kaolinite_CM9_BECKb_AREF';
 ```
 

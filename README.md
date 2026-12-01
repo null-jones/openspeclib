@@ -20,14 +20,18 @@ OpenSpecLib has four parts:
 ### Collections
 
 <!-- counts: updated at release build -->
-| Collection id | Source | Materials | Wavelength range | Spectra (0.2.0) |
+| Collection id | Source | Materials | Wavelength range | Spectra (0.3.0) |
 |---|---|---|---|---|
 | `usgs_splib07` | [USGS Spectral Library Version 7](https://doi.org/10.5066/F7RR1WDJ) | Minerals, rocks, organic compounds, man-made materials, vegetation, soils, mixtures, snow and ice, water | about 0.2 – 216 µm | 2,457 |
 | `ecostress` | [ECOSTRESS Spectral Library](https://speclib.jpl.nasa.gov) | Minerals, rocks, soils, lunar soils, vegetation, non-photosynthetic vegetation, man-made materials, meteorites, snow and ice, water | about 0.3 – 25 µm | 3,451 |
 | `ecosis` | [EcoSIS](https://ecosis.org), curated packages | Leaves, canopies, litter, soil, water, urban materials | 0.35 – 2.5 µm | 23,761 |
-| **Total** | | | | **29,669** |
+| `dlr_german_urban` | [DLR German image spectral library of urban surface materials](https://doi.org/10.5281/zenodo.12192460) | Roofing and paving materials, plastics, metals, vegetation, water, soil (HyMap image spectra) | 0.46 – 2.45 µm | 5,102 |
+| `madlib` | [MADLib, the MArine Debris hyperspectral reference Library collection](https://doi.org/10.4121/059551d3-2383-4e20-af2d-011c9a59d3ac.v1) | Plastics and other marine debris | 0.28 – 2.5 µm | 2,680 |
+| `slum` | [SLUM, the Spectral Library of Impervious Urban Materials](https://doi.org/10.5281/zenodo.4263842) | Roofing, paving, brick, stone, metal and other urban materials | 0.35 – 2.5 µm and 8 – 14 µm | 148 |
+| `ghisa` | [GHISA, the USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops](https://doi.org/10.5067/Community/GHISA/GHISACONUS.001) | Agricultural crops and fallow land (EO-1 Hyperion, DESIS and field spectra) | 0.35 – 2.49 µm | 9,953 |
+| **Total** | | | | **47,552** |
 
-Loaders also exist for RELAB, the ASU Thermal Emission Spectral Library, the Bishop Spectral Library, the Open Soil Spectral Library (OSSL), the DLR German image spectral library of urban surface materials, the MArine Debris hyperspectral reference Library collection (MADLib), the Spectral Library of Impervious Urban Materials (SLUM) and the USGS Global Hyperspectral Imaging Spectral-library of Agricultural crops (GHISA). Their collection ids are reserved in the [collection registry](docs/spec/collections.md), but their data is not in releases yet.
+Loaders also exist for RELAB, the ASU Thermal Emission Spectral Library, the Bishop Spectral Library and the Open Soil Spectral Library (OSSL). Their collection ids are reserved in the [collection registry](docs/spec/collections.md), but their data is not in releases yet.
 
 ### Release assets
 

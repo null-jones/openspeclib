@@ -4,7 +4,7 @@
 
 OpenSpecLib is an open file format for spectral libraries (the OpenSpecLib Format, spec version 1.0.0), a curated collection of public spectral libraries published in it, the `openspeclib` Python toolkit, and a browser viewer (`viewer/`).
 
-In Format v1 each collection is one self-describing Apache Parquet file: one row per spectrum, inline `wavelengths` and `values`, flat snake_case columns, and the collection's provenance, licences and citations as JSON under the `openspeclib` footer key. An optional index file (`openspeclib-index.parquet`) lists every spectrum's metadata without the arrays. A release directory (= `openspeclib combine` output) is flat: `{collection}.parquet` files, the index, `id-migration.csv`, `checksums.txt` (plus `validation-report.json` from the release workflow). Releases bundle USGS (`usgs_splib07`), ECOSTRESS and EcoSIS; loaders also exist for RELAB, ASU TES, Bishop, OSSL, the DLR German urban image library (`dlr_german_urban`), MADLib, SLUM and GHISA.
+In Format v1 each collection is one self-describing Apache Parquet file: one row per spectrum, inline `wavelengths` and `values`, flat snake_case columns, and the collection's provenance, licences and citations as JSON under the `openspeclib` footer key. An optional index file (`openspeclib-index.parquet`) lists every spectrum's metadata without the arrays. A release directory (= `openspeclib combine` output) is flat: `{collection}.parquet` files, the index, `id-migration.csv`, `checksums.txt` (plus `validation-report.json` from the release workflow). Releases bundle USGS (`usgs_splib07`), ECOSTRESS, EcoSIS, the DLR German urban image library (`dlr_german_urban`), MADLib, SLUM and GHISA; loaders also exist for RELAB, ASU TES, Bishop and OSSL.
 
 ## Repository Structure
 
