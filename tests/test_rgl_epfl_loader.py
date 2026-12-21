@@ -137,6 +137,7 @@ class TestRecords:
         e0 = by_id["rgl_epfl:synthetic_red_0deg"].extra
         e45 = by_id["rgl_epfl:synthetic_red_45deg"].extra
         assert e0["material_name"] == "synthetic_red"
+        assert e0["source_reflectance_divisor"] == 1
         assert e0["isotropic"] is True
         assert e0["incidence_angle_deg"] == 0.0
         assert e0["incidence_interpolated"] is False

@@ -457,6 +457,8 @@ class RglEpflLoader(BaseLoader):
                     if below.size and above.size
                     else []
                 ),
+                # a BRDF integrated over solid angle is already a fraction: not rescaled
+                "source_reflectance_divisor": 1,
                 "source_file": path.name,
                 "source_file_sha256": digest,
                 "integration": {
