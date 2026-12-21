@@ -78,11 +78,14 @@ class Spectrum:
             A float64 array (wavenumbers convert as 1e7 / ν, so a cm-1 axis
             comes back in reverse wavelength order).
         """
+        axis_nm: np.ndarray
         if self.wavelength_unit == "um":
-            return self.wavelengths * 1000.0
-        if self.wavelength_unit == "cm-1":
-            return 1e7 / self.wavelengths
-        return self.wavelengths.copy()
+            axis_nm = self.wavelengths * 1000.0
+        elif self.wavelength_unit == "cm-1":
+            axis_nm = 1e7 / self.wavelengths
+        else:
+            axis_nm = self.wavelengths.copy()
+        return axis_nm
 
 
 def _is_url(location: str) -> bool:
