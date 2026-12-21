@@ -31,6 +31,7 @@ LOADERS = {
     "madlib": "openspeclib.loaders.madlib:MadlibLoader",
     "slum": "openspeclib.loaders.slum:SlumLoader",
     "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
+    "rgl_epfl": "openspeclib.loaders.rgl_epfl:RglEpflLoader",
 }
 
 
