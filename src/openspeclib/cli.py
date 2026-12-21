@@ -32,6 +32,7 @@ LOADERS = {
     "slum": "openspeclib.loaders.slum:SlumLoader",
     "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
     "rgl_epfl": "openspeclib.loaders.rgl_epfl:RglEpflLoader",
+    "brazil_coatings": "openspeclib.loaders.brazil_coatings:BrazilCoatingsLoader",
 }
 
 
