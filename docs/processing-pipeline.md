@@ -26,6 +26,7 @@ openspeclib download --source <source> --target raw/<source>
 | `dlr_german_urban` | `dlr_german_urban` | Zenodo record 12192460 (ENVI library `DLR.sli`/`DLR.hdr` and `lut.csv`), MD5-verified | yes |
 | `madlib` | `madlib` | 4TU.ResearchData (two CSV files and the ReadMe, checked against the published MD5s) | yes |
 | `slum` | `slum` | Zenodo record 4263842 (two CSVs and the documentation PDF), MD5-verified | yes |
+| `brazil_coatings` | `brazil_coatings` | Mendeley Data record gnhjwsf6jf v2 ("download all" archive of about 62 MB; only the six `Raw diffuse reflectance_*.csv` files are extracted and checked against pinned SHA-256s) | yes |
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
@@ -125,6 +126,13 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - Reflectance in nm, stored as published: MADLib states no unit, but its values are fractions (the whole file lies between about −0.02 and 1.96; white pellets and panels reach 0.9–1.0), so `extra.source_reflectance_divisor` is 1. The NaN padding to MADLib's common 280–2500 nm axis is trimmed at either end; nothing is resampled.
 - Geometry comes from each sample's own setup metadata (`Setting`, `Lighting`, `FoV (deg)`; ESSD section 2.4.6), recorded in `extra.geometry_rule`: indoors under halogen lamps with a stated field of view is `biconical` (`indoor_lamp_conical_view`), outdoors under sunlight with a stated field of view is `hemispherical_conical` (`outdoor_sun_conical_view`), anything else `unknown`. `measurement_reference` comes from the `Reference Standard` panel (`spectralon`, `barium_sulfate`, `ptfe`).
 - Plastics and other debris are `man_made`, with the polymer (or object type) as subcategory; wood and cork are `npv`, a background measured under water is `water`, and a dry background or reference panel is `other`. Polymer, object, colour, size, weathering, aqueous state (dry, wet, floating, submerged), water type and the rest of the per-sample metadata are in `extra`; MADLib's ">50% NaN" flag is also in `quality_notes`.
+### Brazilian coatings (`brazil_coatings`, not in releases)
+
+- Six CSVs (`nm, %R`, 1126 rows, 2500 to 250 nm, 2 nm), one per sample: five paints on ABNT 1020 steel (black and white common acrylic, three white high-reflectance composite paints) and the uncoated plate. Sample colour, paint type and approximate thickness come from the Data in Brief article.
+- Values are percent reflectance (the header says `%R`) and are divided by 100 (`extra.source_reflectance_divisor = 100`). The axis is stored ascending (`extra.source_axis_order`).
+- Geometry is `directional_hemispherical`: the article uses a PerkinElmer Lambda 1050 with a 60 mm integrating sphere (ASTM E903); the evidence is in `extra.geometry_evidence`. The article does not state the reference standard, so `measurement.reference` is empty and `extra.reference_standard_stated` is false.
+- A missing, unexpected or malformed CSV is logged and counted in `fatal_error_count`, so ingest fails.
+
 ### SLUM (`slum`)
 
 - Two wide CSVs (a `wavelength` column, then one column per sample): short-wave reflectance (`LUMA_SLUM_SW.csv`, `nm`, percent, divided by 100 with `extra.source_reflectance_divisor` = 100) and long-wave emissivity (`LUMA_SLUM_IR.csv`, `um`, already a fraction). The loader checks that each axis lies in its documented range and that each spectrum's values agree with the stated scale, and fails the ingest otherwise.

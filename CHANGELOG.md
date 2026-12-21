@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- Loader for the Brazilian coatings dataset (`brazil_coatings`, Mendeley Data doi:10.17632/gnhjwsf6jf.2, CC BY 4.0): six laboratory diffuse reflectance spectra (250 to 2500 nm, integrating sphere, `directional_hemispherical`) of five paints on steel and the uncoated steel plate. Automatic download with SHA-256 verification. Not yet in a release.
+
 ## [0.3.0] - 2026-12-01
 
 47,552 spectra in seven collections, in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, unchanged). The USGS, ECOSTRESS and EcoSIS collections are built by the same loaders as in 0.2.0. MADLib and EcoSIS both include some of the same marine-debris measurements, under different ids.
