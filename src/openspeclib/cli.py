@@ -27,11 +27,11 @@ LOADERS = {
     "bishop": "openspeclib.loaders.bishop:BishopLoader",
     "ecosis": "openspeclib.loaders.ecosis:EcosisLoader",
     "ossl": "openspeclib.loaders.ossl:OsslLoader",
+    "hovi_boreal_leaves": "openspeclib.loaders.hovi_boreal_leaves:HoviBorealLeavesLoader",
     "dlr_german_urban": "openspeclib.loaders.dlr_german_urban:DlrGermanUrbanLoader",
     "madlib": "openspeclib.loaders.madlib:MadlibLoader",
     "slum": "openspeclib.loaders.slum:SlumLoader",
     "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
-    "hovi_boreal_leaves": "openspeclib.loaders.hovi_boreal_leaves:HoviBorealLeavesLoader",
 }
 
 
