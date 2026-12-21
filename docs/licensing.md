@@ -48,6 +48,7 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `asu_tes` (not released) | `LicenseRef-ASU-TES-ResearchUse` | Free for research use with citation |
 | `bishop` (not released) | `LicenseRef-Bishop-NonCommercial` | Non-commercial use only, with citation |
 | `ossl` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 |
+| `hovi_boreal_leaves` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Mendeley Data record nvgjcn5nsx, version 1). Cite the dataset and Hovi et al. (2017). |
 | `dlr_german_urban` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Zenodo record licence) |
 | `madlib` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (the licence of the MADLib compilation on 4TU.ResearchData). Its 13 source datasets are datasets of the collection, each with its own citation; MADLib does not restate their original licences, so each dataset's `license_note` says so |
 | `slum` (not released) | `MPL-2.0` | Mozilla Public License 2.0, a software licence applied to data; see below |

@@ -9,6 +9,10 @@ Two version numbers are involved:
 
 ## [Unreleased]
 
+### Added
+
+- Loader for the boreal leaf and needle spectra of Hovi and Rautiainen (`hovi_boreal_leaves`, Mendeley Data doi:10.17632/nvgjcn5nsx.1, CC BY 4.0): paired reflectance and transmittance (350 to 2500 nm, integrating spheres, `directional_hemispherical`) of 25 tree species, 2,568 spectra. Automatic download with SHA-256 verification. Not yet in a release.
+
 ## [0.3.0] - 2026-12-01
 
 47,552 spectra in seven collections, in [OpenSpecLib Format v1](docs/spec/format-v1.md) (specification 1.0.0, unchanged). The USGS, ECOSTRESS and EcoSIS collections are built by the same loaders as in 0.2.0. MADLib and EcoSIS both include some of the same marine-debris measurements, under different ids.
