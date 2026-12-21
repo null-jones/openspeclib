@@ -31,6 +31,7 @@ LOADERS = {
     "madlib": "openspeclib.loaders.madlib:MadlibLoader",
     "slum": "openspeclib.loaders.slum:SlumLoader",
     "ghisa": "openspeclib.loaders.ghisa:GhisaLoader",
+    "hovi_boreal_leaves": "openspeclib.loaders.hovi_boreal_leaves:HoviBorealLeavesLoader",
 }
 
 
