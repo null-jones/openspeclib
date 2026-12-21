@@ -51,6 +51,8 @@ The README quickstart does the same through the index. With SQL, `license` is an
 | `dlr_german_urban` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Zenodo record licence) |
 | `madlib` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (the licence of the MADLib compilation on 4TU.ResearchData). Its 13 source datasets are datasets of the collection, each with its own citation; MADLib does not restate their original licences, so each dataset's `license_note` says so |
 | `slum` (not released) | `MPL-2.0` | Mozilla Public License 2.0, a software licence applied to data; see below |
+| `rgl_epfl` (not released) | `CC0-1.0` | Creative Commons Zero, as the RGL-EPFL database states for its material data unless otherwise noted (<https://rgl.epfl.ch/pages/lab/material-database>); no exception is noted for the paints included. Cite Dupuy and Jakob (2018). |
+| `brazil_coatings` (not released) | `CC-BY-4.0` | Creative Commons Attribution 4.0 (Mendeley Data record gnhjwsf6jf, version 2) |
 
 ## SLUM: MPL-2.0 on data
 
