@@ -31,6 +31,7 @@ The registry is informative: a file does not have to be listed here to conform t
 | `asu_tes` | ASU Thermal Emission Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
 | `bishop` | Bishop Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
 | `ossl` | Open Soil Spectral Library | OpenSpecLib | reserved | Loader exists; not yet released. |
+| `hovi_boreal_leaves` | Leaf and needle spectra for 25 boreal tree species | OpenSpecLib | reserved | Loader exists; not yet released. Paired reflectance and transmittance, filtered versions. Source: Hovi and Rautiainen, Mendeley Data, [doi:10.17632/nvgjcn5nsx.1](https://doi.org/10.17632/nvgjcn5nsx.1), CC BY 4.0. |
 | `dlr_german_urban` | German image spectral library of urban surface materials (DLR) | OpenSpecLib | released | From release 0.3.0. Source: DLR, [doi:10.5281/zenodo.12192460](https://doi.org/10.5281/zenodo.12192460). |
 | `madlib` | MArine Debris hyperspectral reference Library collection (MADLib) | OpenSpecLib | released | From release 0.3.0. Source: Ohall, Bisson and Rivero-Calle, 4TU.ResearchData, [doi:10.4121/059551d3-2383-4e20-af2d-011c9a59d3ac.v1](https://doi.org/10.4121/059551d3-2383-4e20-af2d-011c9a59d3ac.v1). |
 | `slum` | Spectral Library of Impervious Urban Materials (SLUM) | OpenSpecLib | released | From release 0.3.0. Source: Kotthaus et al., London Urban Micromet data Archive, [doi:10.5281/zenodo.4263842](https://doi.org/10.5281/zenodo.4263842). |

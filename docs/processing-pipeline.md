@@ -29,6 +29,7 @@ openspeclib download --source <source> --target raw/<source>
 | `relab` | `relab` | PDS Geosciences Node | no: place the files in the target directory |
 | `asu_tes` | `asu_tes` | ASU spectral library | no: place the files in the target directory |
 | `bishop` | `bishop` | SETI Institute | no: place the files in the target directory |
+| `hovi_boreal_leaves` | `hovi_boreal_leaves` | Mendeley Data record nvgjcn5nsx v1 ("download all" archive of about 31 MB; only `sample_list.csv` and the four `*-filtered.csv` files are extracted and checked against pinned SHA-256s) | yes |
 | `ghisa` | `ghisa` | NASA Earthdata / LP DAAC (Earthdata login) | no: place the four product files in the target directory; `download` lists them |
 
 Downloads skip files that are already complete, so a re-run fetches only what is missing. The EcoSIS downloader retries rate limits and server errors, and never leaves a partial bundle; see [ecosis-curation.md](ecosis-curation.md#download).
@@ -110,6 +111,18 @@ An aggregated collection: each EcoSIS package is a dataset with its own licence 
 - One record per sample and technique: VisNIR reflectance (`nm`, local id `{uuid}_vnir`) and MIR absorbance (`cm-1`, `{uuid}_mir`). MIR absorbance is decadic, derived from reflectance, and not rescaled; its records carry `absorbance_from_reflectance` in `measurement_processing`.
 - Each contributing soil library (KSSL, AfSIS, ICRAF-ISRIC, NEON, LUCAS, …) is a dataset. Licence CC-BY-4.0.
 - Geometry is `unknown`: the contributing laboratories used different setups, and the tables carry no per-spectrum geometry.
+
+### Boreal leaves and needles (`hovi_boreal_leaves`, not in releases)
+
+2,568 spectra: reflectance and transmittance of 708 leaf and needle samples of 25 tree species, side A of all of them and side B of all but spruce. The evidence for each point is quoted in `src/openspeclib/loaders/hovi_boreal_leaves.py`.
+
+- **Values.** The authors' Savitzky-Golay filtered files (15 nm window to 1000 nm, 39 nm above, envelope fitting above 2100 nm for broadleaves and 2300 nm for conifers), as published: fractions, on the 350-2500 nm, 1 nm axis. Broadleaf values below 400 and above 2300 nm are NaN in the source. The unfiltered files are not read.
+- **Geometry.** `directional_hemispherical`: integrating spheres. Broadleaves were measured in a SpectroClip-TR double sphere and needles in an ASD RTS-3ZC sphere (the article; the dataset README names only the latter).
+- **Needles** are corrected by the authors for the gaps between needles (Mesarch et al. 1999) and flagged `gap_fraction_corrected`.
+- **Pairs.** `extra.paired_spectrum_id` names the other quantity of the same sample and side; the spectra of one sample share `sample_id`.
+- **Sides.** A is adaxial and B abaxial, except spruce (`side_anatomy` `not_defined`) and *Larix laricina* (`unreliable`).
+- **Cautions** are in `extra.quality_notes`: *Picea abies* and *Pinus sylvestris* from 22 July to 1 August 2016 used different needle carriers; one *Picea glauca* is var. *albertiana*.
+- **Negative values** (mostly needle transmittance) are kept and counted in `extra.negative_value_band_count`; the quality profile reports the spectra below -0.05 as `value_range_suspect` warnings.
 
 ### DLR German urban image library (`dlr_german_urban`)
 
